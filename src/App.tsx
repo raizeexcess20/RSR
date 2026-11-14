@@ -4950,8 +4950,8 @@ export default function App() {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col items-center hud-scale-top-center">
-        {/* Sleek Numeric Speed Display Placed Centered Above Time Controller */}
-        <div className="text-[10.5px] sm:text-xs font-mono tracking-wider font-semibold text-cyan-300 pointer-events-none drop-shadow-[0_0_8px_rgba(0,242,254,0.7)] leading-none mb-1 sm:mb-1.5 text-center">
+        {/* Sleek Numeric Speed Display Placed Centered Directly Above Time Bar */}
+        <div className="relative z-10 text-[10.5px] sm:text-xs font-mono tabular-nums tracking-wider font-semibold text-cyan-300 pointer-events-none drop-shadow-[0_0_8px_rgba(0,242,254,0.7)] leading-none mb-0 translate-y-[4px] sm:translate-y-[5px] text-center">
           {timeScale.toFixed(2)}×
         </div>
 
@@ -5227,7 +5227,7 @@ export default function App() {
       )}
 
       {/* FIXED TOP-RIGHT SLEEK & MINIMALIST SOCIAL BUTTONS */}
-      <div data-ui-control="true" className="fixed top-4 right-4 min-[430px]:top-5 min-[430px]:right-5 sm:top-6 sm:right-6 z-50 flex items-center gap-2.5 sm:gap-3.5 hud-scale-top-right">
+      <div data-ui-control="true" className="fixed top-4 right-4 min-[430px]:top-5 min-[430px]:right-5 sm:top-6 sm:right-6 z-50 flex items-center gap-2.5 sm:gap-2 hud-scale-top-right">
         {/* Discord Icon Button */}
         <a
           href="https://discord.gg/JvsWrsCDyK"
