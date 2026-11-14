@@ -102,6 +102,16 @@ html.mobile-hud-lg .hud-scale-soundcloud-inner {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+html.mobile-hud-lg .glass-panel {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html.mobile-hud-lg .guide-backdrop {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
 .glass-panel-hover:hover {
   border-color: rgba(255, 255, 255, 0.25);
   background: rgba(25, 25, 30, 0.8);

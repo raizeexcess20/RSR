@@ -704,8 +704,8 @@ export default function App() {
 
   // Disc menu dropdown (Track Navigator) & separated bottom SoundCloud audio source state
   const [isDiscMenuOpen, setIsDiscMenuOpen] = useState(false);
-  const [isSoundCloudOpen, setIsSoundCloudOpen] = useState(true);
-  const isSoundCloudOpenRef = useRef(true);
+  const [isSoundCloudOpen, setIsSoundCloudOpen] = useState(false);
+  const isSoundCloudOpenRef = useRef(false);
   useEffect(() => {
     isSoundCloudOpenRef.current = isSoundCloudOpen;
   }, [isSoundCloudOpen]);
@@ -716,6 +716,18 @@ export default function App() {
   const musicBarColRef = useRef<HTMLDivElement | null>(null);
   const musicBarPillRef = useRef<HTMLDivElement | null>(null);
   const trackNavRef = useRef<HTMLDivElement | null>(null);
+  const hudBoundsDirtyRef = useRef(true);
+  const cachedHudBoundsRef = useRef<{
+    bounceLine: { top: number; left: number; right: number; width: number; height: number } | null;
+    soundCloudTop: number | null;
+    outlineRects: { left: number; right: number; top: number; bottom: number }[];
+    musicBarColTop: number | null;
+  }>({
+    bounceLine: null,
+    soundCloudTop: null,
+    outlineRects: [],
+    musicBarColTop: null,
+  });
   const [trackCurrentTime, setTrackCurrentTime] = useState(0);
   const [trackDuration, setTrackDuration] = useState(0);
   const [isSeeking, setIsSeeking] = useState(false);
@@ -1164,6 +1176,7 @@ export default function App() {
       const maxSafe = Math.max(24, window.innerHeight - (isScaledMobile ? 380 : 175));
       setMusicBarBottom(Math.min(desired, maxSafe));
       setShowBottomCue(lineRect.top <= window.innerHeight + 30);
+      hudBoundsDirtyRef.current = true;
     };
 
     updateMusicBarPosition();
@@ -1175,13 +1188,17 @@ export default function App() {
     };
   }, [isSoundCloudOpen, isDiscMenuOpen]);
 
+  useEffect(() => {
+    hudBoundsDirtyRef.current = true;
+  }, [isSoundCloudOpen, isDiscMenuOpen, musicBarBottom, showBottomCue]);
+
   // Cyan Vortex Canvas Animation with Physics Comet Trajectory Alterations,
   // Hold-to-Create Comets, Procedural Click Variations, and Black Hole Tidal Disruption
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
     let animFrameId: number;
@@ -1189,6 +1206,8 @@ export default function App() {
     let height = (canvas.height = window.innerHeight);
     let centerX = width / 2;
     let centerY = height / 2;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, height);
 
     const resizeCanvas = () => {
       if (!canvas) return;
@@ -1196,9 +1215,220 @@ export default function App() {
       height = canvas.height = window.innerHeight;
       centerX = width / 2;
       centerY = height / 2;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, width, height);
+      hudBoundsDirtyRef.current = true;
     };
 
     window.addEventListener('resize', resizeCanvas);
+
+    // Offscreen sprite caches for lossless GPU blitting instead of per-particle shadowBlur & gradient allocations
+    const SPRITE_DPR = 2;
+    const glowSpriteCache = new Map<string, { canvas: HTMLCanvasElement; half: number; qR: number }>();
+    const planetSpriteCache = new Map<string, { canvas: HTMLCanvasElement; half: number; dim: number }>();
+
+    const getGlowSprite = (fillColor: string, glowColor: string, radius: number, blur: number) => {
+      const qR = Math.min(8, Math.max(0.5, Math.round(radius * 2) / 2));
+      const key = `${fillColor}|${glowColor}|${qR}|${blur}`;
+      const existing = glowSpriteCache.get(key);
+      if (existing) return existing;
+
+      const half = Math.ceil(qR + blur + 2);
+      const dim = half * 2;
+      const off = document.createElement('canvas');
+      off.width = dim * SPRITE_DPR;
+      off.height = dim * SPRITE_DPR;
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        oCtx.scale(SPRITE_DPR, SPRITE_DPR);
+        oCtx.beginPath();
+        oCtx.arc(half, half, qR, 0, Math.PI * 2);
+        oCtx.fillStyle = fillColor;
+        oCtx.shadowBlur = blur;
+        oCtx.shadowColor = glowColor;
+        oCtx.fill();
+      }
+      const entry = { canvas: off, half, qR };
+      glowSpriteCache.set(key, entry);
+      return entry;
+    };
+
+    const drawGlowDot = (
+      x: number,
+      y: number,
+      r: number,
+      fillColor: string,
+      glowColor: string,
+      blur: number
+    ) => {
+      if (r <= 0.05) return;
+      const sprite = getGlowSprite(fillColor, glowColor, r, blur);
+      const halfDraw = sprite.half * (r / sprite.qR);
+      ctx.drawImage(sprite.canvas, x - halfDraw, y - halfDraw, halfDraw * 2, halfDraw * 2);
+    };
+
+    const getRedPlanetSprite = (size: number) => {
+      const qSize = Math.round(size * 10) / 10;
+      const key = `red_planet|${qSize}`;
+      const existing = planetSpriteCache.get(key);
+      if (existing) return existing;
+
+      const half = Math.ceil(qSize + 16);
+      const dim = half * 2;
+      const off = document.createElement('canvas');
+      off.width = dim * SPRITE_DPR;
+      off.height = dim * SPRITE_DPR;
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        oCtx.scale(SPRITE_DPR, SPRITE_DPR);
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize + 1.8, 0, Math.PI * 2);
+        oCtx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+        oCtx.shadowBlur = 12;
+        oCtx.shadowColor = '#dc2626';
+        oCtx.fill();
+        oCtx.shadowBlur = 0;
+
+        const redGrad = oCtx.createRadialGradient(
+          half - qSize * 0.3,
+          half - qSize * 0.3,
+          qSize * 0.1,
+          half,
+          half,
+          qSize
+        );
+        redGrad.addColorStop(0, '#f87171');
+        redGrad.addColorStop(0.6, '#dc2626');
+        redGrad.addColorStop(1, '#991b1b');
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.fillStyle = redGrad;
+        oCtx.fill();
+
+        oCtx.fillStyle = 'rgba(127, 29, 29, 0.7)';
+        oCtx.beginPath();
+        oCtx.arc(half - qSize * 0.25, half + qSize * 0.2, qSize * 0.35, 0, Math.PI * 2);
+        oCtx.fill();
+        oCtx.beginPath();
+        oCtx.arc(half + qSize * 0.3, half - qSize * 0.1, qSize * 0.25, 0, Math.PI * 2);
+        oCtx.fill();
+
+        oCtx.fillStyle = '#ffffff';
+        oCtx.beginPath();
+        oCtx.arc(half, half - qSize * 0.75, qSize * 0.32, 0, Math.PI * 2);
+        oCtx.fill();
+      }
+      const entry = { canvas: off, half, dim };
+      planetSpriteCache.set(key, entry);
+      return entry;
+    };
+
+    const getGasGiantSprite = (size: number) => {
+      const qSize = Math.round(size * 10) / 10;
+      const key = `gas_giant|${qSize}`;
+      const existing = planetSpriteCache.get(key);
+      if (existing) return existing;
+
+      const half = Math.ceil(qSize + 4);
+      const dim = half * 2;
+      const off = document.createElement('canvas');
+      off.width = dim * SPRITE_DPR;
+      off.height = dim * SPRITE_DPR;
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        oCtx.scale(SPRITE_DPR, SPRITE_DPR);
+        oCtx.save();
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.clip();
+
+        const jupiterGrad = oCtx.createLinearGradient(half, half - qSize, half, half + qSize);
+        jupiterGrad.addColorStop(0, '#78350f');
+        jupiterGrad.addColorStop(0.18, '#d97706');
+        jupiterGrad.addColorStop(0.32, '#fef3c7');
+        jupiterGrad.addColorStop(0.44, '#b45309');
+        jupiterGrad.addColorStop(0.52, '#fef08a');
+        jupiterGrad.addColorStop(0.62, '#9a3412');
+        jupiterGrad.addColorStop(0.78, '#d97706');
+        jupiterGrad.addColorStop(1, '#451a03');
+        oCtx.fillStyle = jupiterGrad;
+        oCtx.fillRect(half - qSize, half - qSize, qSize * 2, qSize * 2);
+
+        oCtx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        oCtx.fillRect(half - qSize, half - qSize * 0.16, qSize * 2, qSize * 0.14);
+        oCtx.fillStyle = 'rgba(124, 45, 18, 0.35)';
+        oCtx.fillRect(half - qSize, half + qSize * 0.12, qSize * 2, qSize * 0.16);
+
+        const hexX = half + qSize * 0.19;
+        const hexY = half + qSize * 0.16;
+        const hexOuterR = qSize * 0.27;
+        const hexInnerR = qSize * 0.12;
+
+        oCtx.lineJoin = 'miter';
+        oCtx.beginPath();
+        for (let h = 0; h < 6; h++) {
+          const ang = (Math.PI / 3) * h;
+          const hx = hexX + Math.cos(ang) * hexOuterR;
+          const hy = hexY + Math.sin(ang) * hexOuterR * 0.86;
+          if (h === 0) oCtx.moveTo(hx, hy);
+          else oCtx.lineTo(hx, hy);
+        }
+        oCtx.closePath();
+        oCtx.fillStyle = '#b91c1c';
+        oCtx.fill();
+        oCtx.strokeStyle = 'rgba(127, 29, 29, 0.95)';
+        oCtx.lineWidth = 0.9;
+        oCtx.stroke();
+
+        oCtx.beginPath();
+        for (let h = 0; h < 6; h++) {
+          const ang = (Math.PI / 3) * h;
+          const hx = hexX + Math.cos(ang) * hexInnerR;
+          const hy = hexY + Math.sin(ang) * hexInnerR * 0.86;
+          if (h === 0) oCtx.moveTo(hx, hy);
+          else oCtx.lineTo(hx, hy);
+        }
+        oCtx.closePath();
+        oCtx.fillStyle = '#dc2626';
+        oCtx.fill();
+        oCtx.restore();
+
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.strokeStyle = 'rgba(217, 119, 6, 0.6)';
+        oCtx.lineWidth = 1.0;
+        oCtx.stroke();
+      }
+      const entry = { canvas: off, half, dim };
+      planetSpriteCache.set(key, entry);
+      return entry;
+    };
+
+    const getSunCoreSprite = (size: number) => {
+      const qSize = Math.round(size * 10) / 10;
+      const key = `sun_core|${qSize}`;
+      const existing = planetSpriteCache.get(key);
+      if (existing) return existing;
+
+      const half = Math.ceil(qSize + 20);
+      const dim = half * 2;
+      const off = document.createElement('canvas');
+      off.width = dim * SPRITE_DPR;
+      off.height = dim * SPRITE_DPR;
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        oCtx.scale(SPRITE_DPR, SPRITE_DPR);
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.fillStyle = '#fffbeb';
+        oCtx.shadowBlur = 16;
+        oCtx.shadowColor = '#fbbf24';
+        oCtx.fill();
+      }
+      const entry = { canvas: off, half, dim };
+      planetSpriteCache.set(key, entry);
+      return entry;
+    };
 
     // Dynamic Parallax, Scroll Reveal & Momentum State (all synchronized 1:1 in canvas space)
     const getScrollRevealProgress = () => {
@@ -1483,13 +1713,49 @@ export default function App() {
     let vortexRotation = 0;
     let blackHoleRotation = 0;
 
+    const refreshHudBoundsIfNeeded = () => {
+      if (!hudBoundsDirtyRef.current) return;
+      hudBoundsDirtyRef.current = false;
+
+      const lineRect = bounceLineRef.current ? bounceLineRef.current.getBoundingClientRect() : null;
+      const scRect = soundCloudSectionRef.current ? soundCloudSectionRef.current.getBoundingClientRect() : null;
+      const colRect = musicBarColRef.current ? musicBarColRef.current.getBoundingClientRect() : null;
+
+      const outlineRects: { left: number; right: number; top: number; bottom: number }[] = [];
+      if (musicBarPillRef.current) {
+        const r = musicBarPillRef.current.getBoundingClientRect();
+        outlineRects.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
+      if (trackNavRef.current) {
+        const r = trackNavRef.current.getBoundingClientRect();
+        outlineRects.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
+
+      cachedHudBoundsRef.current = {
+        bounceLine: lineRect
+          ? {
+              top: lineRect.top,
+              left: lineRect.left,
+              right: lineRect.right,
+              width: lineRect.width,
+              height: lineRect.height,
+            }
+          : null,
+        soundCloudTop: scRect ? scRect.top : null,
+        outlineRects,
+        musicBarColTop: colRect ? colRect.top : null,
+      };
+    };
+
     // Anchor Nebula strictly above the futuristic blue Bounce Line & SoundCloud section
     const getPageBottomViewportY = () => {
-      if (bounceLineRef.current) {
-        return bounceLineRef.current.getBoundingClientRect().top - 2;
+      refreshHudBoundsIfNeeded();
+      const bounds = cachedHudBoundsRef.current;
+      if (bounds.bounceLine) {
+        return bounds.bounceLine.top - 2;
       }
-      if (soundCloudSectionRef.current) {
-        return soundCloudSectionRef.current.getBoundingClientRect().top - 2;
+      if (bounds.soundCloudTop !== null) {
+        return bounds.soundCloudTop - 2;
       }
       const scrollH = Math.max(
         document.documentElement.scrollHeight || 0,
@@ -1731,14 +1997,14 @@ export default function App() {
           });
         }
       } else if (type === 'blackhole') {
-        // Mini Black Hole: ~1/2 of central vortex/black hole radius (~27px), black with slight blue disk, gravitational pull
+        // Mini Black Hole: compact singularity (~10.2px), violent distortion aura, strong gravitational pull
         comets.push({
           angle: ang,
           radius: r,
           originalRadius: r,
           speed: 0.00035,
-          size: 13.8,
-          originalSize: 13.8,
+          size: 10.2,
+          originalSize: 10.2,
           alpha: 1.0,
           perturbX: 0,
           perturbY: 0,
@@ -1890,18 +2156,18 @@ export default function App() {
 
         // Swipes apply to EVERYTHING EXCEPT the Central Vortex in the middle and the Nebula at the bottom
         if (!isInsideExcludedZone(clientX, clientY)) {
-          // Slight continuous swipe trail
-          if (now - lastTrailPushTime >= 8 || dist > 6) {
+          // Smooth continuous swipe trail (higher density & longer buffer for fluid arcs)
+          if (now - lastTrailPushTime >= 4 || dist > 3.5) {
             lastTrailPushTime = now;
             trail.push({
               x: clientX,
               y: clientY,
               createdAt: now,
-              size: Math.min(2.8, 1.1 + swipeSpeed * 0.06),
-              maxAlpha: Math.min(0.45, 0.22 + swipeSpeed * 0.014),
+              size: Math.min(3.0, 1.15 + swipeSpeed * 0.065),
+              maxAlpha: Math.min(0.48, 0.24 + swipeSpeed * 0.015),
               strokeId: currentStrokeId,
             });
-            if (trail.length > 48) {
+            if (trail.length > 96) {
               trail.shift();
             }
           }
@@ -2541,8 +2807,22 @@ export default function App() {
       const now = performance.now();
       const ts = timeScaleRef.current;
 
-      // Live screen rects for the Blue Bounce Line and bottom HUD outlines
-      const rawLineRect = bounceLineRef.current ? bounceLineRef.current.getBoundingClientRect() : null;
+      // Hoist exponential decay terms once per frame instead of computing Math.pow inside inner particle loops
+      const decay95 = Math.pow(0.95, ts);
+      const decay985 = Math.pow(0.985, ts);
+      const decay96 = Math.pow(0.96, ts);
+      const decay92 = Math.pow(0.92, ts);
+      const decay90 = Math.pow(0.90, ts);
+      const decay88 = Math.pow(0.88, ts);
+      const decay93 = Math.pow(0.93, ts);
+      const decay91 = Math.pow(0.91, ts);
+      const decay999 = Math.pow(0.999, ts);
+      const decay997 = Math.pow(0.997, ts);
+
+      // Cached screen rects for the Blue Bounce Line and bottom HUD outlines (refreshed only on scroll/resize/toggles)
+      refreshHudBoundsIfNeeded();
+      const hudBounds = cachedHudBoundsRef.current;
+      const rawLineRect = hudBounds.bounceLine;
       const activeBounceLine =
         rawLineRect && rawLineRect.width > 10 && rawLineRect.top <= height + 24 && rawLineRect.top >= -24
           ? {
@@ -2552,11 +2832,7 @@ export default function App() {
             }
           : null;
       const isAtBottomHud = Boolean(rawLineRect && rawLineRect.top <= height + 36);
-      const activeOutlineRects: DOMRect[] = [];
-      if (isAtBottomHud) {
-        if (musicBarPillRef.current) activeOutlineRects.push(musicBarPillRef.current.getBoundingClientRect());
-        if (trackNavRef.current) activeOutlineRects.push(trackNavRef.current.getBoundingClientRect());
-      }
+      const activeOutlineRects = isAtBottomHud ? hudBounds.outlineRects : [];
 
       // Smooth lerp for pinch event horizon scale
       currentHorizonScale += (targetHorizonScale - currentHorizonScale) * 0.08;
@@ -2585,10 +2861,9 @@ export default function App() {
       const analemmaOffsetY = 8.0 * Math.sin(analemmaTheta);
 
       let neededBottomLift = 0;
-      if (isAtBottomHud && musicBarColRef.current) {
-        const barRect = musicBarColRef.current.getBoundingClientRect();
+      if (isAtBottomHud && hudBounds.musicBarColTop !== null) {
         const predictedCenterY = centerY + vortexRevealOffsetY + currentOffsetY + gyroTiltY + analemmaOffsetY;
-        const maxSafeCenterY = barRect.top - 125;
+        const maxSafeCenterY = hudBounds.musicBarColTop - 125;
         if (predictedCenterY > maxSafeCenterY) {
           neededBottomLift = Math.min(height * 0.26, predictedCenterY - maxSafeCenterY);
         }
@@ -2605,7 +2880,7 @@ export default function App() {
 
       // Dynamic rotation with momentum impulse decay, scaled by time scale
       vortexRotation += (0.0015 + vortexImpulseSpeed + gyroTiltX * 0.00004) * ts;
-      vortexImpulseSpeed *= Math.pow(0.95, ts);
+      vortexImpulseSpeed *= decay95;
 
       // Black hole independent rotation: very slow, counter-direction, scaled by time scale
       blackHoleRotation -= 0.00045 * ts;
@@ -2672,8 +2947,8 @@ export default function App() {
         if (c.isFlinging && c.flingPosX !== undefined && c.flingPosY !== undefined) {
           c.flingPosX += (c.flingVx || 0) * ts;
           c.flingPosY += (c.flingVy || 0) * ts;
-          c.flingVx = (c.flingVx || 0) * Math.pow(0.985, ts);
-          c.flingVy = (c.flingVy || 0) * Math.pow(0.985, ts);
+          c.flingVx = (c.flingVx || 0) * decay985;
+          c.flingVy = (c.flingVy || 0) * decay985;
 
           if (activeBounceLine) {
             const bodyR = Math.max(2, c.size || 2);
@@ -2709,8 +2984,14 @@ export default function App() {
 
       // Uncommon spawn of hyper-fast comets (clean 2D hyperbolic slingshot flyby past central vortex)
       if (now - lastHyperCometSpawn > nextHyperCometInterval) {
-        const existingHyper = comets.filter((c) => c.isHyperFast);
-        if (existingHyper.length === 0) {
+        let hasHyperComet = false;
+        for (let hc = 0; hc < comets.length; hc++) {
+          if (comets[hc].isHyperFast) {
+            hasHyperComet = true;
+            break;
+          }
+        }
+        if (!hasHyperComet) {
           lastHyperCometSpawn = now;
           nextHyperCometInterval = 8500 + Math.random() * 9500;
 
@@ -2766,16 +3047,19 @@ export default function App() {
         const sy = srcPos.y;
 
         if (source.specialType === 'sun' || source.specialType === 'hawking_star') {
+          const isHawk = source.specialType === 'hawking_star';
+          const pullRadius = isHawk ? 62 : 48;
           for (let k = 0; k < comets.length; k++) {
             if (k === j) continue;
             const target = comets[k];
-            if (target.specialType === 'blackhole' || target.specialType === 'sun' || target.specialType === 'hawking_star' || target.isHeld) continue;
+            if (target.specialType === 'blackhole' || target.specialType === 'hawking_star' || target.isHeld) continue;
+            if (!isHawk && target.specialType === 'sun') continue;
             const tgtPos = getCometPos(target, dynamicCenterX, dynamicCenterY);
             const tx = tgtPos.x;
             const ty = tgtPos.y;
             const d = Math.hypot(sx - tx, sy - ty);
-            if (d < 48 && d > 2) {
-              const pull = ((48 - d) / 48) * 0.7 * ts;
+            if (d < pullRadius && d > 2) {
+              const pull = ((pullRadius - d) / pullRadius) * (isHawk ? 0.95 : 0.7) * ts;
               if (target.isHyperFast) {
                 target.hyperVx = (target.hyperVx || 0) + ((sx - tx) / d) * pull * 0.25;
                 target.hyperVy = (target.hyperVy || 0) + ((sy - ty) / d) * pull * 0.25;
@@ -2837,8 +3121,8 @@ export default function App() {
             predator.specialType = 'blackhole';
             predator.hasYellowDisk = false;
             predator.absorbedSunsForDisk = 0;
-            predator.size = 13;
-            predator.originalSize = 13;
+            predator.size = 11.2;
+            predator.originalSize = 11.2;
             predator.mass = 3.8;
             predator.pulseAnim = 1.0;
             predator.absorptionCount = (predator.absorptionCount || 1) + 1;
@@ -2870,6 +3154,78 @@ export default function App() {
 
             comets.splice(k, 1);
             if (k < j) j--;
+            break;
+          }
+
+          // 1b. HAWKING STAR + SUN COLLISION -> Hawking Star absorbs the Sun & accelerates collapse!
+          if (
+            (predator.specialType === 'hawking_star' && prey.specialType === 'sun') ||
+            (predator.specialType === 'sun' && prey.specialType === 'hawking_star')
+          ) {
+            const hawkIsPredator = predator.specialType === 'hawking_star';
+            const hawk = hawkIsPredator ? predator : prey;
+            const eatenSun = hawkIsPredator ? prey : predator;
+            const collideX = (px + tx) / 2;
+            const collideY = (py + ty) / 2;
+
+            hawk.absorbedSunsCount = (hawk.absorbedSunsCount || 3) + ((eatenSun.absorbedSunsCount || 0) + 1);
+            hawk.size = Math.min(18.5, Math.max(hawk.size * 1.04, 14 + (hawk.absorbedSunsCount - 3) * 0.6));
+            hawk.originalSize = hawk.size;
+            hawk.mass = (hawk.mass || 3.2) + 0.55;
+            hawk.pulseAnim = 1.0;
+            hawk.hawkingProgress = Math.min(1.0, (hawk.hawkingProgress || 0) + 0.18);
+
+            for (let s = 0; s < 18; s++) {
+              const ang = (Math.PI * 2 * s) / 18;
+              sparks.push({
+                x: collideX,
+                y: collideY,
+                vx: Math.cos(ang) * (Math.random() * 3.8 + 1.4),
+                vy: Math.sin(ang) * (Math.random() * 3.8 + 1.4),
+                alpha: 1.0,
+                size: 2.0,
+                color: s % 2 === 0 ? '#fbbf24' : '#00f2fe',
+              });
+            }
+
+            if (hawk.hawkingProgress >= 1.0) {
+              hawk.specialType = 'blackhole';
+              hawk.hasYellowDisk = (hawk.absorbedSunsCount || 0) >= 5;
+              hawk.absorbedSunsForDisk = Math.max(1, (hawk.absorbedSunsCount || 3) - 2);
+              hawk.size = 10.5;
+              hawk.originalSize = 10.5;
+              hawk.mass = 3.6;
+              playCelestialTierSound('blackhole', sfxVolumeRef.current);
+              ripples.push({
+                x: collideX,
+                y: collideY,
+                radius: 10,
+                maxRadius: 190,
+                alpha: 1.0,
+                speed: 5.4,
+                lineWidth: 3.6,
+                color: hawk.hasYellowDisk ? '#fbbf24' : '#00f2fe',
+              });
+            } else {
+              playCelestialTierSound('sun', sfxVolumeRef.current);
+              ripples.push({
+                x: collideX,
+                y: collideY,
+                radius: 10,
+                maxRadius: 150,
+                alpha: 0.95,
+                speed: 4.5,
+                lineWidth: 3.0,
+                color: '#fbbf24',
+              });
+            }
+
+            if (hawkIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              comets.splice(j, 1);
+            }
             break;
           }
 
@@ -2937,8 +3293,8 @@ export default function App() {
             if (predator.absorbedSunsCount >= 5 && timeSinceFirstSun <= 120000) {
               predator.specialType = 'blackhole';
               predator.hasYellowDisk = true;
-              predator.size = 13;
-              predator.originalSize = 13;
+              predator.size = 11.2;
+              predator.originalSize = 11.2;
               predator.mass = 3.6;
               predator.pulseAnim = 1.0;
               playCelestialTierSound('blackhole', sfxVolumeRef.current);
@@ -3177,6 +3533,8 @@ export default function App() {
               predator.absorbedSunsForDisk = (predator.absorbedSunsForDisk || 0) + 1;
               playCelestialTierSound('sun', sfxVolumeRef.current);
             }
+          } else if (predator.specialType === 'hawking_star' && (prey.specialType === 'gas_giant' || prey.specialType === 'red_planet' || prey.specialType === 'earth' || !prey.specialType)) {
+            canAbsorb = true;
           } else if (predator.specialType === 'sun' && (predator.absorbedSunsCount || 0) >= 4 && prey.specialType === 'gas_giant') {
             canAbsorb = true;
           } else if (predator.specialType === 'gas_giant' && (prey.specialType === 'red_planet' || prey.specialType === 'earth' || !prey.specialType)) {
@@ -3296,8 +3654,8 @@ export default function App() {
         }
 
         // Smooth spring-damped motion around home position
-        pt.vx *= Math.pow(0.92, ts);
-        pt.vy *= Math.pow(0.90, ts);
+        pt.vx *= decay92;
+        pt.vy *= decay90;
         pt.vx -= pt.ox * 0.022 * ts;
         pt.vy -= pt.oy * 0.024 * ts;
         pt.ox += pt.vx * ts;
@@ -3387,15 +3745,15 @@ export default function App() {
 
         const renderAlpha = pt.alpha * (1 - pt.eatenProgress * 0.95);
         if (renderAlpha > 0.02) {
-          ctx.beginPath();
-          ctx.arc(targetX, targetY, pt.size * (1 - pt.eatenProgress * 0.6), 0, Math.PI * 2);
-          ctx.fillStyle = pt.color;
           ctx.globalAlpha = renderAlpha;
-          ctx.shadowBlur = 6;
-          ctx.shadowColor = pt.color;
-          ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.globalAlpha = 1.0;
+          drawGlowDot(
+            targetX,
+            targetY,
+            pt.size * (1 - pt.eatenProgress * 0.6),
+            pt.color,
+            pt.color,
+            6
+          );
         }
       }
 
@@ -3492,8 +3850,8 @@ export default function App() {
       ctx.fill();
 
       // Gradual settling of absorbed aura & shake
-      centralAuraScaleBonus *= Math.pow(0.999, ts);
-      centralAuraShakeBonus *= Math.pow(0.997, ts);
+      centralAuraScaleBonus *= decay999;
+      centralAuraShakeBonus *= decay997;
 
       // 3. COMETS / PARTICLES SIMULATION & RENDERING
       for (let i = comets.length - 1; i >= 0; i--) {
@@ -3502,8 +3860,8 @@ export default function App() {
         // Orbit update with smooth friction on perturbations (scaled by timeScale)
         if (!p.isHeld && !p.isHyperFast) {
           p.angle += p.speed * ts;
-          p.perturbX *= Math.pow(0.96, ts);
-          p.perturbY *= Math.pow(0.96, ts);
+          p.perturbX *= decay96;
+          p.perturbY *= decay96;
         }
 
         // Advance rotating rings for gas giant
@@ -3519,8 +3877,8 @@ export default function App() {
             p.specialType = 'blackhole';
             p.hasYellowDisk = false;
             p.absorbedSunsForDisk = 0;
-            p.size = 11;
-            p.originalSize = 11;
+            p.size = 9.2;
+            p.originalSize = 9.2;
             p.mass = 3.0;
             p.pulseAnim = 1.0;
             playCelestialTierSound('blackhole', sfxVolumeRef.current);
@@ -3918,13 +4276,7 @@ export default function App() {
             ctx.restore();
           }
 
-          ctx.beginPath();
-          ctx.arc(x, y, p.size * 1.15, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffffff';
-          ctx.shadowBlur = 16;
-          ctx.shadowColor = '#00f2fe';
-          ctx.fill();
-          ctx.shadowBlur = 0;
+          drawGlowDot(x, y, p.size * 1.15, '#ffffff', '#00f2fe', 16);
           continue;
         }
 
@@ -3986,36 +4338,16 @@ export default function App() {
           continue;
         }
 
-        // Red Planet Rendering (Mars-like with polar cap & basalt patches)
+        // Red Planet Rendering (cached sphere sprite + dynamic pulse/charge rings)
         if (p.specialType === 'red_planet') {
-          ctx.beginPath();
-          ctx.arc(x, y, p.size + 1.8, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
-          ctx.shadowBlur = 12;
-          ctx.shadowColor = '#dc2626';
-          ctx.fill();
-
-          const redGrad = ctx.createRadialGradient(x - p.size * 0.3, y - p.size * 0.3, p.size * 0.1, x, y, p.size);
-          redGrad.addColorStop(0, '#f87171');
-          redGrad.addColorStop(0.6, '#dc2626');
-          redGrad.addColorStop(1, '#991b1b');
-          ctx.beginPath();
-          ctx.arc(x, y, p.size, 0, Math.PI * 2);
-          ctx.fillStyle = redGrad;
-          ctx.fill();
-
-          ctx.fillStyle = 'rgba(127, 29, 29, 0.7)';
-          ctx.beginPath();
-          ctx.arc(x - p.size * 0.25, y + p.size * 0.2, p.size * 0.35, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(x + p.size * 0.3, y - p.size * 0.1, p.size * 0.25, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(x, y - p.size * 0.75, p.size * 0.32, 0, Math.PI * 2);
-          ctx.fill();
+          const redSprite = getRedPlanetSprite(p.size);
+          ctx.drawImage(
+            redSprite.canvas,
+            x - redSprite.half,
+            y - redSprite.half,
+            redSprite.dim,
+            redSprite.dim
+          );
 
           if (p.pulseAnim && p.pulseAnim > 0) {
             ctx.beginPath();
@@ -4035,8 +4367,8 @@ export default function App() {
             ctx.shadowBlur = 8;
             ctx.shadowColor = '#f472b6';
             ctx.stroke();
+            ctx.shadowBlur = 0;
           }
-          ctx.shadowBlur = 0;
           continue;
         }
 
@@ -4051,7 +4383,6 @@ export default function App() {
           ctx.translate(x, y);
           ctx.rotate(-0.35);
 
-          // Nebula ring glow in back
           ctx.beginPath();
           ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, Math.PI, Math.PI * 2);
           ctx.strokeStyle = 'rgba(236, 72, 153, 0.4)';
@@ -4064,7 +4395,6 @@ export default function App() {
           ctx.lineWidth = 2.0;
           ctx.stroke();
 
-          // Moving stardust beads in back ring
           for (let b = 0; b < 6; b++) {
             const beadAng = ringRot + (Math.PI * 2 * b) / 6;
             const cosA = Math.cos(beadAng);
@@ -4072,92 +4402,26 @@ export default function App() {
             if (sinA < 0) {
               const bx = cosA * ringR * 0.94;
               const by = sinA * ringR * ringTilt * 0.94;
-              ctx.beginPath();
-              ctx.arc(bx, by, 1.4, 0, Math.PI * 2);
-              ctx.fillStyle = b % 2 === 0 ? '#f472b6' : '#38bdf8';
-              ctx.shadowBlur = 4;
-              ctx.shadowColor = '#ec4899';
-              ctx.fill();
+              drawGlowDot(bx, by, 1.4, b % 2 === 0 ? '#f472b6' : '#38bdf8', '#ec4899', 4);
             }
           }
           ctx.restore();
 
-          // 2. Jupiter Planet Sphere with realistic Jovian stratified atmospheric bands & Great Red Spot
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(x, y, p.size, 0, Math.PI * 2);
-          ctx.clip();
-
-          // Stratified Jovian equatorial and polar belts
-          const jupiterGrad = ctx.createLinearGradient(x, y - p.size, x, y + p.size);
-          jupiterGrad.addColorStop(0, '#78350f');   // North polar dark mahogany
-          jupiterGrad.addColorStop(0.18, '#d97706'); // North temperate ochre
-          jupiterGrad.addColorStop(0.32, '#fef3c7'); // North tropical bright cream
-          jupiterGrad.addColorStop(0.44, '#b45309'); // North equatorial caramel belt
-          jupiterGrad.addColorStop(0.52, '#fef08a'); // Bright equatorial zone
-          jupiterGrad.addColorStop(0.62, '#9a3412'); // South equatorial terracotta belt
-          jupiterGrad.addColorStop(0.78, '#d97706'); // South tropical caramel
-          jupiterGrad.addColorStop(1, '#451a03');   // South polar deep chocolate
-          ctx.fillStyle = jupiterGrad;
-          ctx.fill();
-
-          // Wavy zonal turbulence cloud bands
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-          ctx.fillRect(x - p.size, y - p.size * 0.16, p.size * 2, p.size * 0.14);
-          ctx.fillStyle = 'rgba(124, 45, 18, 0.35)';
-          ctx.fillRect(x - p.size, y + p.size * 0.12, p.size * 2, p.size * 0.16);
-
-          // Slightly off-center Red Hexagonal Mark: Smaller, crisp, rigid geometric storm mark
-          const hexX = x + p.size * 0.19;
-          const hexY = y + p.size * 0.16;
-          const hexOuterR = p.size * 0.27;
-          const hexInnerR = p.size * 0.12;
-          const hexAngleOffset = 0;
-
-          ctx.lineJoin = 'miter';
-          ctx.beginPath();
-          for (let h = 0; h < 6; h++) {
-            const ang = hexAngleOffset + (Math.PI / 3) * h;
-            const hx = hexX + Math.cos(ang) * hexOuterR;
-            const hy = hexY + Math.sin(ang) * hexOuterR * 0.86;
-            if (h === 0) ctx.moveTo(hx, hy);
-            else ctx.lineTo(hx, hy);
-          }
-          ctx.closePath();
-          ctx.fillStyle = '#b91c1c';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(127, 29, 29, 0.95)';
-          ctx.lineWidth = 0.9;
-          ctx.stroke();
-
-          // Subtle rigid inner hexagonal core
-          ctx.beginPath();
-          for (let h = 0; h < 6; h++) {
-            const ang = hexAngleOffset + (Math.PI / 3) * h;
-            const hx = hexX + Math.cos(ang) * hexInnerR;
-            const hy = hexY + Math.sin(ang) * hexInnerR * 0.86;
-            if (h === 0) ctx.moveTo(hx, hy);
-            else ctx.lineTo(hx, hy);
-          }
-          ctx.closePath();
-          ctx.fillStyle = '#dc2626';
-          ctx.fill();
-
-          ctx.restore();
-
-          // Atmospheric rim shading
-          ctx.beginPath();
-          ctx.arc(x, y, p.size, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(217, 119, 6, 0.6)';
-          ctx.lineWidth = 1.0;
-          ctx.stroke();
+          // 2. Cached Jupiter sphere with stratified belts & red hexagonal storm mark
+          const gasSprite = getGasGiantSprite(p.size);
+          ctx.drawImage(
+            gasSprite.canvas,
+            x - gasSprite.half,
+            y - gasSprite.half,
+            gasSprite.dim,
+            gasSprite.dim
+          );
 
           // 3. Front ring half (in front of planet for 3D depth) with moving nebula colors
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(-0.35);
 
-          // Iridescent front ring
           ctx.beginPath();
           ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, 0, Math.PI);
           ctx.strokeStyle = 'rgba(236, 72, 153, 0.85)';
@@ -4173,8 +4437,8 @@ export default function App() {
           ctx.shadowBlur = 6;
           ctx.shadowColor = '#00f2fe';
           ctx.stroke();
+          ctx.shadowBlur = 0;
 
-          // Moving stardust beads in front ring that ACTUALLY move continuously
           for (let b = 0; b < 6; b++) {
             const beadAng = ringRot + (Math.PI * 2 * b) / 6;
             const cosA = Math.cos(beadAng);
@@ -4182,12 +4446,7 @@ export default function App() {
             if (sinA >= 0) {
               const bx = cosA * ringR * 0.94;
               const by = sinA * ringR * ringTilt * 0.94;
-              ctx.beginPath();
-              ctx.arc(bx, by, 1.6, 0, Math.PI * 2);
-              ctx.fillStyle = b % 2 === 0 ? '#f472b6' : '#38bdf8';
-              ctx.shadowBlur = 6;
-              ctx.shadowColor = '#00f2fe';
-              ctx.fill();
+              drawGlowDot(bx, by, 1.6, b % 2 === 0 ? '#f472b6' : '#38bdf8', '#00f2fe', 6);
             }
           }
           ctx.restore();
@@ -4200,7 +4459,6 @@ export default function App() {
             ctx.stroke();
             p.pulseAnim = Math.max(0, p.pulseAnim - 0.035);
           }
-          ctx.shadowBlur = 0;
           continue;
         }
 
@@ -4286,13 +4544,15 @@ export default function App() {
           ctx.arc(x, y, coronaR, 0, Math.PI * 2);
           ctx.fill();
 
-          // White-hot core
-          ctx.beginPath();
-          ctx.arc(x, y, p.size, 0, Math.PI * 2);
-          ctx.fillStyle = '#fffbeb';
-          ctx.shadowBlur = 16;
-          ctx.shadowColor = '#fbbf24';
-          ctx.fill();
+          // White-hot core (cached sprite)
+          const sunSprite = getSunCoreSprite(p.size);
+          ctx.drawImage(
+            sunSprite.canvas,
+            x - sunSprite.half,
+            y - sunSprite.half,
+            sunSprite.dim,
+            sunSprite.dim
+          );
 
           // Rotating coronal spikes
           ctx.save();
@@ -4322,23 +4582,109 @@ export default function App() {
         }
 
         if (p.specialType === 'blackhole') {
-          // BLACK HOLE RENDERING WITH ACCRETION DISK VARIATIONS:
+          // BLACK HOLE RENDERING WITH VIOLENT UNIQUE GRAVITATIONAL AURA & ACCRETION DISK VARIATIONS:
           // - hasYellowDisk: Bright incandescent yellowish accretion disk
           // - absorbedSunsForDisk === 1: Minor amber accretion disk
           // - absorbedSunsForDisk >= 2: Full-on incandescent multi-layered golden-orange accretion disk!
-          // - Default: Subtle cyan accretion disk
-          const diskR = p.size * 1.65;
+          // - Default: Violent electric cyan-violet singularity distortion aura
+          const isSolarFed = Boolean(p.hasYellowDisk || (p.absorbedSunsForDisk || 0) > 0);
+          const diskR = p.size * 1.72;
+          const auraR = p.size * 2.55;
+          const jitterX = (Math.random() - 0.5) * 1.1;
+          const jitterY = (Math.random() - 0.5) * 1.1;
+
+          // 1. Violent Gravitational Distortion Halo (soft glowing void field behind singularity)
+          const bhAuraGrad = ctx.createRadialGradient(
+            x + jitterX * 0.4,
+            y + jitterY * 0.4,
+            p.size * 0.85,
+            x,
+            y,
+            auraR
+          );
+          if (isSolarFed) {
+            bhAuraGrad.addColorStop(0, 'rgba(251, 191, 36, 0.36)');
+            bhAuraGrad.addColorStop(0.45, 'rgba(239, 68, 68, 0.18)');
+            bhAuraGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          } else {
+            bhAuraGrad.addColorStop(0, 'rgba(0, 242, 254, 0.34)');
+            bhAuraGrad.addColorStop(0.45, 'rgba(139, 92, 246, 0.22)');
+            bhAuraGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+          }
+          ctx.fillStyle = bhAuraGrad;
+          ctx.beginPath();
+          ctx.arc(x, y, auraR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 2. Turbulent Warped-Spacetime Aura Ring + Volatile Crackle Arcs
+          ctx.save();
+          ctx.translate(x + jitterX, y + jitterY);
+          const segs = 24;
+          ctx.beginPath();
+          for (let i = 0; i <= segs; i++) {
+            const a = (Math.PI * 2 * i) / segs;
+            const warp =
+              Math.sin(a * 5 + now * 0.026) * (p.size * 0.16) +
+              Math.cos(a * 3 - now * 0.034) * (p.size * 0.12) +
+              (Math.random() - 0.5) * 1.4;
+            const rWarp = diskR * 1.06 + warp;
+            const vx = Math.cos(a) * rWarp;
+            const vy = Math.sin(a) * rWarp;
+            if (i === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = isSolarFed ? 'rgba(249, 115, 22, 0.55)' : 'rgba(168, 85, 247, 0.55)';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+
+          // High-energy counter-rotating plasma slashes
+          ctx.save();
+          ctx.rotate(now * 0.0085);
+          ctx.beginPath();
+          ctx.arc(0, 0, diskR * 0.96, 0.2, Math.PI * 0.75);
+          ctx.strokeStyle = isSolarFed ? 'rgba(254, 240, 138, 0.85)' : 'rgba(0, 242, 254, 0.85)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, diskR * 1.18, Math.PI + 0.35, Math.PI * 1.85);
+          ctx.strokeStyle = isSolarFed ? 'rgba(239, 68, 68, 0.7)' : 'rgba(192, 132, 252, 0.75)';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+          ctx.restore();
+
+          // Volatile crackling plasma tendrils snapping out from event horizon
+          for (let f = 0; f < 5; f++) {
+            const flareAng = now * (f % 2 === 0 ? 0.011 : -0.014) + f * 1.256 + (Math.random() - 0.5) * 0.45;
+            const rIn = p.size * 1.02;
+            const rMid = p.size * (1.35 + Math.random() * 0.25);
+            const rOut = p.size * (1.75 + Math.random() * 0.55);
+            const bend = (Math.random() - 0.5) * 0.35;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(flareAng) * rIn, Math.sin(flareAng) * rIn);
+            ctx.lineTo(Math.cos(flareAng + bend) * rMid, Math.sin(flareAng + bend) * rMid);
+            ctx.lineTo(Math.cos(flareAng - bend * 0.6) * rOut, Math.sin(flareAng - bend * 0.6) * rOut);
+            ctx.strokeStyle = isSolarFed
+              ? (f % 2 === 0 ? 'rgba(254, 240, 138, 0.85)' : 'rgba(249, 115, 22, 0.7)')
+              : (f % 2 === 0 ? 'rgba(0, 242, 254, 0.85)' : 'rgba(168, 85, 247, 0.75)');
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // 3. Accretion Disk Variations
           ctx.save();
           ctx.translate(x, y);
-          ctx.rotate(-now * 0.002);
+          ctx.rotate(-now * 0.0028);
 
           if (p.hasYellowDisk) {
             // Incandescent yellowish accretion disk
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.25, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
-            ctx.lineWidth = 2.4;
-            ctx.shadowBlur = 14;
+            ctx.lineWidth = 2.2;
+            ctx.shadowBlur = 12;
             ctx.shadowColor = '#fbbf24';
             ctx.stroke();
 
@@ -4346,50 +4692,50 @@ export default function App() {
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.1, 0, Math.PI * 0.9);
             ctx.strokeStyle = 'rgba(254, 240, 138, 0.95)';
-            ctx.lineWidth = 2.2;
+            ctx.lineWidth = 2.0;
             ctx.stroke();
           } else if (p.absorbedSunsForDisk && p.absorbedSunsForDisk >= 2) {
             // Full-on accretion disk (absorbed 2+ Suns): Multi-layer golden-amber relativistic disk!
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.35, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
-            ctx.lineWidth = 3.0;
-            ctx.shadowBlur = 16;
+            ctx.lineWidth = 2.8;
+            ctx.shadowBlur = 14;
             ctx.shadowColor = '#f97316';
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.15, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-            ctx.lineWidth = 2.2;
+            ctx.lineWidth = 2.0;
             ctx.stroke();
 
             // Luminous photon ring crescent
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 0.98, -0.3, Math.PI * 0.8);
             ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2.0;
+            ctx.lineWidth = 1.8;
             ctx.stroke();
           } else if (p.absorbedSunsForDisk === 1) {
             // Minor accretion disk (absorbed 1 Sun): Fine warm amber ring & photon crescent
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.15, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
-            ctx.lineWidth = 1.6;
-            ctx.shadowBlur = 10;
+            ctx.lineWidth = 1.5;
+            ctx.shadowBlur = 9;
             ctx.shadowColor = '#fb923c';
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(0, 0, diskR, 0, Math.PI * 0.7);
             ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
-            ctx.lineWidth = 1.8;
+            ctx.lineWidth = 1.6;
             ctx.stroke();
           } else {
-            // Default subtle cyan accretion disk
+            // Default electric cyan accretion disk
             ctx.beginPath();
             ctx.arc(0, 0, diskR, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(0, 242, 254, 0.35)';
+            ctx.strokeStyle = 'rgba(0, 242, 254, 0.45)';
             ctx.lineWidth = 1.2;
             ctx.shadowBlur = 8;
             ctx.shadowColor = '#00f2fe';
@@ -4397,23 +4743,23 @@ export default function App() {
 
             ctx.beginPath();
             ctx.arc(0, 0, diskR - 1.5, 0, Math.PI * 0.6);
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
             ctx.lineWidth = 1.5;
             ctx.stroke();
           }
           ctx.restore();
 
-          // Vibrating event horizon rim
-          const tremor = (Math.random() - 0.5) * 0.6;
+          // 4. Violently vibrating event horizon rim
+          const tremor = (Math.random() - 0.5) * 1.4;
           ctx.beginPath();
-          ctx.arc(x, y, p.size + 1.2 + tremor, 0, Math.PI * 2);
-          ctx.strokeStyle = p.hasYellowDisk || (p.absorbedSunsForDisk || 0) > 0 ? 'rgba(251, 191, 36, 0.9)' : 'rgba(0, 242, 254, 0.85)';
+          ctx.arc(x + jitterX * 0.5, y + jitterY * 0.5, p.size + 1.1 + tremor, 0, Math.PI * 2);
+          ctx.strokeStyle = isSolarFed ? 'rgba(251, 191, 36, 0.95)' : 'rgba(0, 242, 254, 0.92)';
           ctx.lineWidth = 1.4;
           ctx.shadowBlur = 10;
-          ctx.shadowColor = p.hasYellowDisk || (p.absorbedSunsForDisk || 0) > 0 ? '#fbbf24' : '#00f2fe';
+          ctx.shadowColor = isSolarFed ? '#fbbf24' : '#00f2fe';
           ctx.stroke();
 
-          // Black singularity core
+          // 5. Black singularity core
           ctx.beginPath();
           ctx.arc(x, y, p.size, 0, Math.PI * 2);
           ctx.fillStyle = '#000000';
@@ -4421,9 +4767,9 @@ export default function App() {
 
           if (p.pulseAnim && p.pulseAnim > 0) {
             ctx.beginPath();
-            ctx.arc(x, y, p.size * (1 + (1 - p.pulseAnim) * 1.4), 0, Math.PI * 2);
+            ctx.arc(x, y, p.size * (1 + (1 - p.pulseAnim) * 1.5), 0, Math.PI * 2);
             ctx.strokeStyle = p.hasYellowDisk ? `rgba(251, 191, 36, ${p.pulseAnim * 0.9})` : `rgba(0, 242, 254, ${p.pulseAnim * 0.9})`;
-            ctx.lineWidth = 2.2;
+            ctx.lineWidth = 2.0;
             ctx.stroke();
             p.pulseAnim = Math.max(0, p.pulseAnim - 0.035);
           }
@@ -4445,14 +4791,8 @@ export default function App() {
         ctx.stroke();
         ctx.globalAlpha = vortexRevealAlpha;
 
-        // Comet Head
-        ctx.beginPath();
-        ctx.arc(x, y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = p.color;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        // Comet Head (pre-rendered glow sprite)
+        drawGlowDot(x, y, p.size, p.color, p.color, 8);
       }
 
       // 4. ESCAPING RETRO SPACESHIPS (scaled by time scale)
@@ -4488,20 +4828,16 @@ export default function App() {
 
         for (let e = ship.exhaust.length - 1; e >= 0; e--) {
           const ex = ship.exhaust[e];
-          ctx.beginPath();
-          ctx.arc(ex.x, ex.y, ex.size, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(0, 242, 254, ${ex.alpha})`;
-          ctx.shadowBlur = 6;
-          ctx.shadowColor = '#00f2fe';
-          ctx.fill();
-          ctx.shadowBlur = 0;
+          ctx.globalAlpha = ex.alpha * vortexRevealAlpha;
+          drawGlowDot(ex.x, ex.y, ex.size, '#00f2fe', '#00f2fe', 6);
 
-          ex.alpha *= Math.pow(0.88, ts);
-          ex.size *= Math.pow(0.95, ts);
+          ex.alpha *= decay88;
+          ex.size *= decay95;
           if (ex.alpha < 0.03) {
             ship.exhaust.splice(e, 1);
           }
         }
+        ctx.globalAlpha = vortexRevealAlpha;
 
         // Draw Spaceship shuttle rotated towards ship.angle
         ctx.save();
@@ -4633,21 +4969,17 @@ export default function App() {
           d.vx *= 0.96;
           triggerLineBounce(d.x, activeBounceLine.y, d.size);
         }
-        d.alpha *= Math.pow(0.92, ts);
-        d.size *= Math.pow(0.96, ts);
+        d.alpha *= decay92;
+        d.size *= decay96;
 
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
-        ctx.fillStyle = d.color;
-        ctx.shadowBlur = 6;
-        ctx.shadowColor = d.color;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.globalAlpha = d.alpha * vortexRevealAlpha;
+        drawGlowDot(d.x, d.y, d.size, d.color, d.color, 6);
 
         if (d.alpha < 0.02 || Math.hypot(d.x - dynamicCenterX, d.y - dynamicCenterY) < EVENT_HORIZON_R) {
           breakupDebris.splice(i, 1);
         }
       }
+      ctx.globalAlpha = vortexRevealAlpha;
 
       // 5. BIRTH AURAS
       for (let i = birthAuras.length - 1; i >= 0; i--) {
@@ -4662,44 +4994,74 @@ export default function App() {
         ctx.shadowBlur = 0;
 
         a.radius += 1.8 * ts;
-        a.alpha *= Math.pow(0.9, ts);
+        a.alpha *= decay90;
         if (a.alpha < 0.02) {
           birthAuras.splice(i, 1);
         }
       }
 
-      // 6. SLIGHT CONTINUOUS SWIPE TRAIL (real-time fade independent of timeScale, always crisp at any scroll depth)
+      // 6. FLUID CONTINUOUS SWIPE TRAIL (quadratic Bezier midpoint spline, longer real-time fade independent of timeScale)
       ctx.globalAlpha = 1.0;
-      const TRAIL_LIFETIME_MS = 270;
+      const TRAIL_LIFETIME_MS = 480;
       for (let i = trail.length - 1; i >= 0; i--) {
         if (now - trail[i].createdAt > TRAIL_LIFETIME_MS) {
           trail.splice(i, 1);
         }
       }
-      if (trail.length > 0) {
+      if (trail.length > 1) {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         for (let i = 1; i < trail.length; i++) {
-          const prevPt = trail[i - 1];
-          const curPt = trail[i];
-          if (curPt.strokeId !== prevPt.strokeId) continue;
-          const segDist = Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y);
-          if (segDist > 90) continue;
+          const p1 = trail[i - 1];
+          const p2 = trail[i];
+          if (p2.strokeId !== p1.strokeId) continue;
+          const segDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          if (segDist > 110) continue;
 
-          const ageRatio = Math.max(0, 1 - (now - curPt.createdAt) / TRAIL_LIFETIME_MS);
-          const alpha = curPt.maxAlpha * Math.pow(ageRatio, 1.5);
-          if (alpha <= 0.01) continue;
+          const p0 = i >= 2 ? trail[i - 2] : null;
+          const p3 = i + 1 < trail.length ? trail[i + 1] : null;
+          const samePrev = Boolean(
+            p0 && p0.strokeId === p1.strokeId && Math.hypot(p1.x - p0.x, p1.y - p0.y) <= 110
+          );
+          const sameNext = Boolean(
+            p3 && p3.strokeId === p2.strokeId && Math.hypot(p3.x - p2.x, p3.y - p2.y) <= 110
+          );
 
+          const ageRatio = Math.max(0, 1 - (now - p2.createdAt) / TRAIL_LIFETIME_MS);
+          const smoothFade = ageRatio * ageRatio * (3 - 2 * ageRatio);
+          const alpha = p2.maxAlpha * smoothFade;
+          if (alpha <= 0.008) continue;
+
+          const startX = samePrev ? (p0!.x + p1.x) * 0.5 : p1.x;
+          const startY = samePrev ? (p0!.y + p1.y) * 0.5 : p1.y;
+          const endX = sameNext ? (p1.x + p2.x) * 0.5 : p2.x;
+          const endY = sameNext ? (p1.y + p2.y) * 0.5 : p2.y;
+          const coreW = Math.max(0.75, p2.size * (0.25 + 0.75 * smoothFade));
+
+          // Soft outer luminous aura
           ctx.beginPath();
-          ctx.moveTo(prevPt.x, prevPt.y);
-          ctx.lineTo(curPt.x, curPt.y);
+          ctx.moveTo(startX, startY);
+          if (samePrev) {
+            ctx.quadraticCurveTo(p1.x, p1.y, endX, endY);
+          } else {
+            ctx.lineTo(endX, endY);
+          }
+          ctx.strokeStyle = `rgba(0, 242, 254, ${alpha * 0.28})`;
+          ctx.lineWidth = coreW * 2.4;
+          ctx.stroke();
+
+          // Crisp fluid core stroke
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          if (samePrev) {
+            ctx.quadraticCurveTo(p1.x, p1.y, endX, endY);
+          } else {
+            ctx.lineTo(endX, endY);
+          }
           ctx.strokeStyle = `rgba(0, 242, 254, ${alpha})`;
-          ctx.lineWidth = Math.max(0.8, curPt.size * ageRatio);
-          ctx.shadowBlur = 6;
-          ctx.shadowColor = 'rgba(0, 242, 254, 0.65)';
+          ctx.lineWidth = coreW;
           ctx.stroke();
         }
-        ctx.shadowBlur = 0;
       }
       ctx.globalAlpha = vortexRevealAlpha;
 
@@ -4718,7 +5080,7 @@ export default function App() {
         ctx.globalAlpha = vortexRevealAlpha;
 
         rip.radius += rip.speed * ts;
-        rip.alpha *= Math.pow(0.93, ts);
+        rip.alpha *= decay93;
         if (rip.alpha < 0.02 || rip.radius > rip.maxRadius) {
           ripples.splice(i, 1);
         }
@@ -4748,7 +5110,7 @@ export default function App() {
         ctx.restore();
 
         lr.radius += lr.speed * ts;
-        lr.alpha *= Math.pow(0.91, ts);
+        lr.alpha *= decay91;
         if (lr.alpha < 0.02 || lr.radius > lr.maxRadius) {
           lineRipples.splice(i, 1);
         }
@@ -4757,13 +5119,8 @@ export default function App() {
       // 8. CLICK MICRO-SPARKS
       for (let i = sparks.length - 1; i >= 0; i--) {
         const sp = sparks[i];
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
-        ctx.fillStyle = sp.color;
-        ctx.shadowBlur = 6;
-        ctx.shadowColor = sp.color;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.globalAlpha = sp.alpha * vortexRevealAlpha;
+        drawGlowDot(sp.x, sp.y, sp.size, sp.color, sp.color, 6);
 
         sp.x += sp.vx * ts;
         sp.y += sp.vy * ts;
@@ -4780,9 +5137,9 @@ export default function App() {
           sp.vx *= 0.96;
           triggerLineBounce(sp.x, activeBounceLine.y, sp.size);
         }
-        sp.vx *= Math.pow(0.95, ts);
-        sp.vy *= Math.pow(0.95, ts);
-        sp.alpha *= Math.pow(0.93, ts);
+        sp.vx *= decay95;
+        sp.vy *= decay95;
+        sp.alpha *= decay93;
 
         if (sp.alpha < 0.02) {
           sparks.splice(i, 1);
@@ -4798,6 +5155,7 @@ export default function App() {
     // Scroll reveal: Vortex expands to fullest over first 100vh below default entrance and remains full
     const handleScroll = () => {
       targetVortexProgress = getScrollRevealProgress();
+      hudBoundsDirtyRef.current = true;
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -4920,7 +5278,7 @@ export default function App() {
       <canvas id="vortex-canvas" ref={canvasRef} />
 
       {/* FIXED TOP-LEFT SLEEK GAMING / MECHANICS GUIDE BUTTON */}
-      <div data-ui-control="true" className="fixed top-4 left-4 min-[430px]:top-5 min-[430px]:left-5 sm:top-6 sm:left-6 z-50 flex items-center gap-2.5 hud-scale-top-left">
+      <div data-ui-control="true" className="fixed top-4 left-4 min-[430px]:top-5 min-[430px]:left-5 sm:top-6 sm:left-10 z-50 flex items-center gap-2.5 hud-scale-top-left">
         <button
           onClick={() => {
             setIsGuideOpen(true);
@@ -5058,7 +5416,7 @@ export default function App() {
       {isGuideOpen && (
         <div
           data-ui-control="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md guide-backdrop animate-fade-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setIsGuideOpen(false);
