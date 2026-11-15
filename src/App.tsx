@@ -387,7 +387,7 @@ const playSpringBounceSound = (volFactor: number, entitySize: number, isNebulaOu
 // Procedural synthesizer for Earth, Sun, Black Hole creation, absorption, and hyper-comets
 // Procedural synthesizer for Earth, Sun, Black Hole, Supernova, Red Planet, Gas Giant, Spaceship, and interactive manipulation
 const playCelestialTierSound = (
-  type: 'earth' | 'sun' | 'blackhole' | 'absorb' | 'hyper' | 'supernova' | 'redplanet' | 'gasgiant' | 'spaceship' | 'holdlock' | 'fling',
+  type: 'earth' | 'sun' | 'blackhole' | 'absorb' | 'hyper' | 'supernova' | 'redplanet' | 'gasgiant' | 'spaceship' | 'holdlock' | 'fling' | 'dock',
   volFactor: number
 ) => {
   if (volFactor <= 0.001) return;
@@ -617,6 +617,21 @@ const playCelestialTierSound = (
       gain.connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.14);
+    } else if (type === 'dock') {
+      // Gentle safe Earth docking chime: warm two-tone ascending crystalline harmonic
+      const dockGain = Math.max(0.0005, Math.min(0.045, volFactor * 0.036));
+      [660, 990].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t + idx * 0.065);
+        gain.gain.setValueAtTime(dockGain * (idx === 0 ? 0.75 : 0.9), t + idx * 0.065);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + idx * 0.065 + 0.32);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t + idx * 0.065);
+        osc.stop(t + idx * 0.065 + 0.34);
+      });
     } else if (type === 'absorb') {
       // Crisp subtle orbital absorption snap
       const osc = ctx.createOscillator();
@@ -1404,6 +1419,99 @@ export default function App() {
       return entry;
     };
 
+    const getSuperGasGiantSprite = (size: number) => {
+      const qSize = Math.round(size * 10) / 10;
+      const key = `super_gas_giant|${qSize}`;
+      const existing = planetSpriteCache.get(key);
+      if (existing) return existing;
+
+      const half = Math.ceil(qSize + 8);
+      const dim = half * 2;
+      const off = document.createElement('canvas');
+      off.width = dim * SPRITE_DPR;
+      off.height = dim * SPRITE_DPR;
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        oCtx.scale(SPRITE_DPR, SPRITE_DPR);
+
+        // Subtle cool cosmic rim aura
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize + 1.8, 0, Math.PI * 2);
+        oCtx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        oCtx.fill();
+
+        oCtx.save();
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.clip();
+
+        // Cooler deep sapphire / slate / silver-cyan / muted gold-ochre stratified bands
+        const coolGrad = oCtx.createLinearGradient(half, half - qSize, half, half + qSize);
+        coolGrad.addColorStop(0, '#0f172a');
+        coolGrad.addColorStop(0.16, '#1e3a5f');
+        coolGrad.addColorStop(0.3, '#cbd5e1');
+        coolGrad.addColorStop(0.42, '#0e7490');
+        coolGrad.addColorStop(0.52, '#bae6fd');
+        coolGrad.addColorStop(0.64, '#334155');
+        coolGrad.addColorStop(0.8, '#1d4ed8');
+        coolGrad.addColorStop(1, '#090d16');
+        oCtx.fillStyle = coolGrad;
+        oCtx.fillRect(half - qSize, half - qSize, qSize * 2, qSize * 2);
+
+        // High-altitude crisp ice-cloud belts
+        oCtx.fillStyle = 'rgba(224, 242, 254, 0.34)';
+        oCtx.fillRect(half - qSize, half - qSize * 0.2, qSize * 2, qSize * 0.13);
+        oCtx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+        oCtx.fillRect(half - qSize, half + qSize * 0.1, qSize * 2, qSize * 0.16);
+        oCtx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        oCtx.fillRect(half - qSize, half - qSize * 0.48, qSize * 2, qSize * 0.08);
+
+        // Cool sapphire-cyan hexagonal megastorm eye
+        const hexX = half + qSize * 0.2;
+        const hexY = half + qSize * 0.15;
+        const hexOuterR = qSize * 0.28;
+        const hexInnerR = qSize * 0.13;
+
+        oCtx.lineJoin = 'miter';
+        oCtx.beginPath();
+        for (let h = 0; h < 6; h++) {
+          const ang = (Math.PI / 3) * h;
+          const hx = hexX + Math.cos(ang) * hexOuterR;
+          const hy = hexY + Math.sin(ang) * hexOuterR * 0.86;
+          if (h === 0) oCtx.moveTo(hx, hy);
+          else oCtx.lineTo(hx, hy);
+        }
+        oCtx.closePath();
+        oCtx.fillStyle = '#0284c7';
+        oCtx.fill();
+        oCtx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
+        oCtx.lineWidth = 0.95;
+        oCtx.stroke();
+
+        oCtx.beginPath();
+        for (let h = 0; h < 6; h++) {
+          const ang = (Math.PI / 3) * h;
+          const hx = hexX + Math.cos(ang) * hexInnerR;
+          const hy = hexY + Math.sin(ang) * hexInnerR * 0.86;
+          if (h === 0) oCtx.moveTo(hx, hy);
+          else oCtx.lineTo(hx, hy);
+        }
+        oCtx.closePath();
+        oCtx.fillStyle = '#38bdf8';
+        oCtx.fill();
+        oCtx.restore();
+
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        oCtx.lineWidth = 1.1;
+        oCtx.stroke();
+      }
+      const entry = { canvas: off, half, dim };
+      planetSpriteCache.set(key, entry);
+      return entry;
+    };
+
     const getSunCoreSprite = (size: number) => {
       const qSize = Math.round(size * 10) / 10;
       const key = `sun_core|${qSize}`;
@@ -1424,6 +1532,73 @@ export default function App() {
         oCtx.shadowBlur = 16;
         oCtx.shadowColor = '#fbbf24';
         oCtx.fill();
+      }
+      const entry = { canvas: off, half, dim };
+      planetSpriteCache.set(key, entry);
+      return entry;
+    };
+
+    const getIcePlanetSprite = (size: number) => {
+      const qSize = Math.round(size * 10) / 10;
+      const key = `ice_planet|${qSize}`;
+      const existing = planetSpriteCache.get(key);
+      if (existing) return existing;
+
+      const half = Math.ceil(qSize + 14);
+      const dim = half * 2;
+      const off = document.createElement('canvas');
+      off.width = dim * SPRITE_DPR;
+      off.height = dim * SPRITE_DPR;
+      const oCtx = off.getContext('2d');
+      if (oCtx) {
+        oCtx.scale(SPRITE_DPR, SPRITE_DPR);
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize + 1.6, 0, Math.PI * 2);
+        oCtx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+        oCtx.shadowBlur = 10;
+        oCtx.shadowColor = '#7dd3fc';
+        oCtx.fill();
+        oCtx.shadowBlur = 0;
+
+        const iceGrad = oCtx.createRadialGradient(
+          half - qSize * 0.32,
+          half - qSize * 0.32,
+          qSize * 0.1,
+          half,
+          half,
+          qSize
+        );
+        iceGrad.addColorStop(0, '#ffffff');
+        iceGrad.addColorStop(0.45, '#bae6fd');
+        iceGrad.addColorStop(0.85, '#38bdf8');
+        iceGrad.addColorStop(1, '#0284c7');
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.fillStyle = iceGrad;
+        oCtx.fill();
+
+        // Glacial fracture lines & frost patches
+        oCtx.save();
+        oCtx.beginPath();
+        oCtx.arc(half, half, qSize, 0, Math.PI * 2);
+        oCtx.clip();
+        oCtx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        oCtx.lineWidth = 0.85;
+        oCtx.beginPath();
+        oCtx.moveTo(half - qSize * 0.55, half - qSize * 0.25);
+        oCtx.lineTo(half - qSize * 0.05, half + qSize * 0.08);
+        oCtx.lineTo(half + qSize * 0.45, half - qSize * 0.18);
+        oCtx.stroke();
+        oCtx.beginPath();
+        oCtx.moveTo(half - qSize * 0.05, half + qSize * 0.08);
+        oCtx.lineTo(half + qSize * 0.2, half + qSize * 0.62);
+        oCtx.stroke();
+
+        oCtx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+        oCtx.beginPath();
+        oCtx.arc(half + qSize * 0.25, half - qSize * 0.3, qSize * 0.28, 0, Math.PI * 2);
+        oCtx.fill();
+        oCtx.restore();
       }
       const entry = { canvas: off, half, dim };
       planetSpriteCache.set(key, entry);
@@ -1514,7 +1689,7 @@ export default function App() {
       hyperVx?: number;
       hyperVy?: number;
       hyperHistory?: { x: number; y: number }[];
-      specialType?: 'earth' | 'sun' | 'blackhole' | 'red_planet' | 'gas_giant' | 'hawking_star';
+      specialType?: 'earth' | 'sun' | 'blackhole' | 'red_planet' | 'gas_giant' | 'hawking_star' | 'ice_planet';
       mass?: number;
       pulseAnim?: number;
       absorptionCount?: number;
@@ -1528,13 +1703,74 @@ export default function App() {
       ringTilt?: number;
       ringRadius?: number;
       ringAngle?: number;
+      hasRings?: boolean;
       // Hawking Star & Sun Ingestion & Accretion Disks
       absorbedSunsCount?: number;
       firstSunAbsorbedTime?: number;
       hawkingProgress?: number; // 0 to 1 over 2 minutes (120,000ms)
       hasYellowDisk?: boolean;
       absorbedSunsForDisk?: number; // 1 = minor accretion disk, 2 = full-on
+      hasViolentHawkingAura?: boolean; // Only mini black holes born from a collapsed Hawking Star
       lastLineBounceTime?: number;
+      bodyId?: number;
+      terraformingStage?: 'blue_shift' | 'awaiting_ship' | 'greening';
+      terraformBlueProgress?: number; // 0 to 1 over 30 seconds (scaled by terraformStageScale)
+      terraformGreenProgress?: number; // 0 to 1 over 60 seconds (scaled by terraformStageScale)
+      terraformStageScale?: number;
+      terraformFinalEarthSize?: number;
+      terraformBlueBoost?: number;
+      isCoolingToEarth?: boolean;
+      coolToEarthProgress?: number; // 0 to 1 when cooled by an Ice Planet back into a normal Earth
+      shieldTimerMs?: number;
+      propellerTimerMs?: number;
+      propellerAngle?: number;
+      isLivingEarth?: boolean;
+      hasSlimRing?: boolean;
+      slimRingRemainingMs?: number; // 2 minutes (120,000ms)
+      moons?: {
+        angle: number;
+        speed: number;
+        distRatio: number;
+        size: number;
+        hasRing?: boolean;
+        isHotRed?: boolean;
+        hasWater?: boolean;
+        coolTimer?: number;
+        moonId?: number;
+        ringDust?: RingDustSpec[];
+        ringGrazeAngle?: number;
+        ringGrazeTimerMs?: number;
+      }[];
+      isRedWhiteMoon?: boolean;
+      isWaterMoon?: boolean;
+      isSuperGasGiant?: boolean;
+      hasNoRings?: boolean;
+      hasLameRings?: boolean;
+      hasMoonRing?: boolean;
+      isHotRedMoon?: boolean;
+      frostLevel?: number;
+      frostDust?: { angle: number; distRatio: number; size: number; speed: number }[];
+      whiteCraters?: { angle: number; distRatio: number; size: number }[];
+      isDwarfStar?: boolean;
+      dwarfProgress?: number;
+      isSuperMiniBlackHole?: boolean;
+      isTidalTearing?: boolean;
+      tidalTearProgress?: number; // 0 to 1 over 30s around black hole
+      passThroughUntil?: number;
+      ringGrazeAngle?: number;
+      ringGrazeTimerMs?: number;
+      ringScrapeCooldownUntil?: number;
+      cometGrazeCooldownUntil?: number;
+      ringDust?: RingDustSpec[];
+    }
+
+    interface RingDustSpec {
+      angle: number;
+      radiusRatio: number;
+      size: number;
+      color: string;
+      remainingMs: number;
+      speed: number;
     }
 
     interface NebulaDustParticle {
@@ -1576,6 +1812,56 @@ export default function App() {
       exhaust: { x: number; y: number; alpha: number; size: number }[];
       alpha: number;
       isHeld?: boolean;
+      isTerraformShip?: boolean;
+      targetPlanetId?: number;
+      isReturning?: boolean;
+      ageMs?: number;
+      microNukeCooldownMs?: number;
+    }
+
+    interface PendingReturnShip {
+      targetPlanetId: number;
+      remainingMs: number;
+      exitAngle: number;
+    }
+
+    interface SpaceNuke {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      angle: number;
+      targetComet: Comet;
+      trail: { x: number; y: number; alpha: number; size: number }[];
+      ageMs: number;
+      isMassive?: boolean;
+      isSmallNuke?: boolean;
+      nukeMode?: 'destroy' | 'deflect_red' | 'moon_debris' | 'ice_dust';
+      targetMoonId?: number;
+      sourceBody?: Comet;
+      sourceShip?: Spaceship;
+    }
+
+    interface IceDustParticle {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      alpha: number;
+      color: string;
+      targetBody: Comet;
+      ageMs: number;
+    }
+
+    interface LaserBeam {
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      alpha: number;
+      width: number;
+      color: string;
     }
 
     interface BreakupDebris {
@@ -1627,12 +1913,61 @@ export default function App() {
 
     const comets: Comet[] = [];
     const spaceships: Spaceship[] = [];
+    const spaceNukes: SpaceNuke[] = [];
+    const iceDustParticles: IceDustParticle[] = [];
+    const laserBeams: LaserBeam[] = [];
+    const pendingReturnShips: PendingReturnShip[] = [];
+    let nextCelestialId = 1;
     const breakupDebris: BreakupDebris[] = [];
     const ripples: Ripple[] = [];
     const lineRipples: LineRipple[] = [];
     const sparks: Spark[] = [];
     const trail: TrailPoint[] = [];
     const birthAuras: BirthAura[] = [];
+
+    const spawnRingDustFromComet = (
+      dustList: RingDustSpec[],
+      hitAngle: number,
+      cometColor: string,
+      accentColor?: string
+    ) => {
+      const count = 4;
+      for (let d = 0; d < count; d++) {
+        dustList.push({
+          angle: hitAngle + (Math.random() - 0.5) * 0.34,
+          radiusRatio: 0.84 + Math.random() * 0.24,
+          size: 0.9 + Math.random() * 0.65,
+          color: d === 0 ? '#ffffff' : d % 2 === 1 ? cometColor : accentColor || '#e2e8f0',
+          remainingMs: 120000,
+          speed: 0.016 + Math.random() * 0.018,
+        });
+      }
+      if (dustList.length > 64) {
+        dustList.splice(0, dustList.length - 64);
+      }
+    };
+
+    const recycleOrRemoveComet = (idx: number, arr: Comet[], baseCount: number, maxDim: number) => {
+      const tgt = arr[idx];
+      if (!tgt) return;
+      if (tgt.isPermanent || tgt.isHyperFast || tgt.specialType || arr.length > baseCount) {
+        arr.splice(idx, 1);
+      } else {
+        tgt.radius = maxDim;
+        tgt.originalRadius = maxDim;
+        tgt.angle = Math.random() * Math.PI * 2;
+        tgt.size = tgt.originalSize;
+        tgt.alpha = Math.random() * 0.5 + 0.25;
+        tgt.speed = 0.002 + Math.random() * 0.003;
+        tgt.perturbX = 0;
+        tgt.perturbY = 0;
+        tgt.isFlinging = false;
+        tgt.flingVx = 0;
+        tgt.flingVy = 0;
+        tgt.isBreakingApart = false;
+        tgt.destructionProgress = 0;
+      }
+    };
 
     // Concave Nebula Dust Particles (~420 tiny colorful particles along bottom concave curve & fully filling bottom corners)
     const NEBULA_DUST_COLORS = ['#00f2fe', '#38bdf8', '#c084fc', '#e879f9', '#ec4899', '#f472b6', '#ffffff', '#a855f7'];
@@ -1808,6 +2143,24 @@ export default function App() {
       return {
         x: dynX + c.perturbX + Math.cos(c.angle + vortexRotation) * c.radius * 1.2,
         y: dynY + c.perturbY + Math.sin(c.angle + vortexRotation) * (c.radius * 0.7),
+      };
+    };
+
+    const getGasGiantMoonPos = (
+      gasBody: Comet,
+      gasX: number,
+      gasY: number,
+      moon: { angle: number; speed: number; distRatio: number; size: number }
+    ) => {
+      const ringR = gasBody.ringRadius || 27;
+      const ringTilt = gasBody.ringTilt || 0.42;
+      const localX = Math.cos(moon.angle) * ringR * moon.distRatio;
+      const localY = Math.sin(moon.angle) * ringR * ringTilt * moon.distRatio;
+      const cosR = Math.cos(-0.35);
+      const sinR = Math.sin(-0.35);
+      return {
+        x: gasX + localX * cosR - localY * sinR,
+        y: gasY + localX * sinR + localY * cosR,
       };
     };
 
@@ -2377,6 +2730,52 @@ export default function App() {
         const cy = pos.y;
         if (isInsideExcludedZone(cx, cy)) continue;
         const d = Math.hypot(e.clientX - cx, e.clientY - cy);
+
+        // Allow grabbing an orbiting Reddish-White Moon directly if clicked right on it
+        if (c.specialType === 'gas_giant' && c.moons && c.moons.length > 0) {
+          let grabbedMoon = false;
+          for (let mIdx = c.moons.length - 1; mIdx >= 0; mIdx--) {
+            const moon = c.moons[mIdx];
+            const mPos = getGasGiantMoonPos(c, cx, cy, moon);
+            if (isInsideExcludedZone(mPos.x, mPos.y)) continue;
+            const dMoon = Math.hypot(e.clientX - mPos.x, e.clientY - mPos.y);
+            if (dMoon <= 12 && dMoon < d * 0.55) {
+              c.moons.splice(mIdx, 1);
+              const mRx = (mPos.x - lastDynamicCenterX) / 1.2;
+              const mRy = (mPos.y - lastDynamicCenterY) / 0.7;
+              const detachedMoon: Comet = {
+                angle: Math.atan2(mRy, mRx) - vortexRotation,
+                radius: Math.max(12, Math.hypot(mRx, mRy)),
+                originalRadius: Math.max(12, Math.hypot(mRx, mRy)),
+                speed: c.speed || 0.0016,
+                size: moon.size,
+                alpha: 1.0,
+                originalSize: moon.size,
+                perturbX: 0,
+                perturbY: 0,
+                isBreakingApart: false,
+                destructionProgress: 0,
+                color: '#fff1f2',
+                isPermanent: true,
+                specialType: 'earth',
+                isRedWhiteMoon: true,
+                isWaterMoon: moon.hasWater,
+                hasMoonRing: moon.hasRing,
+                isHotRedMoon: moon.isHotRed,
+                ringDust: moon.ringDust,
+                mass: 1.4,
+              };
+              comets.push(detachedMoon);
+              nearestDist = dMoon;
+              nearestBody = detachedMoon;
+              nearestShip = null;
+              grabbedMoon = true;
+              break;
+            }
+          }
+          if (grabbedMoon) break;
+        }
+
         const threshold = Math.max(38, (c.size || 3) * 3.6);
         if (d < threshold && d < nearestDist) {
           nearestDist = d;
@@ -2894,6 +3293,18 @@ export default function App() {
       const TIDAL_DISRUPTION_R = (BASE_TIDAL_DISRUPTION_R + centralAuraScaleBonus) * currentHorizonScale;
       currentTidalR = TIDAL_DISRUPTION_R;
 
+      // Clear stale hold pointers if a candidate or body was removed before lock completion
+      if (holdCandidate && comets.indexOf(holdCandidate) === -1) holdCandidate = null;
+      if (holdCandidateShip && spaceships.indexOf(holdCandidateShip) === -1) holdCandidateShip = null;
+      if (heldBody && comets.indexOf(heldBody) === -1) {
+        heldBody.isHeld = false;
+        heldBody = null;
+      }
+      if (heldSpaceship && spaceships.indexOf(heldSpaceship) === -1) {
+        heldSpaceship.isHeld = false;
+        heldSpaceship = null;
+      }
+
       // 0.2-Second Hold Detection: If user holds finger/pointer on any celestial body or spaceship for 0.2s, halt motion
       if (isPointerDown && (holdCandidate || holdCandidateShip) && !heldBody && !heldSpaceship) {
         if (now - holdCandidateStartTime >= 200) {
@@ -2941,10 +3352,18 @@ export default function App() {
         }
       }
 
-      // Ballistic fling physics update scaled by time scale (+ Blue Bounce Line reflection)
+      // Ballistic fling physics update scaled by time scale (curved by Central Vortex gravity + Blue Bounce Line reflection)
       for (let i = 0; i < comets.length; i++) {
         const c = comets[i];
         if (c.isFlinging && c.flingPosX !== undefined && c.flingPosY !== undefined) {
+          const toCx = dynamicCenterX - c.flingPosX;
+          const toCy = dynamicCenterY - c.flingPosY;
+          const centerDistSq = toCx * toCx + toCy * toCy;
+          const centerDist = Math.sqrt(centerDistSq) || 1;
+          const centralPull = (520 * currentHorizonScale) / (centerDistSq + 3200);
+          c.flingVx = (c.flingVx || 0) + (toCx / centerDist) * centralPull * ts;
+          c.flingVy = (c.flingVy || 0) + (toCy / centerDist) * centralPull * ts;
+
           c.flingPosX += (c.flingVx || 0) * ts;
           c.flingPosY += (c.flingVy || 0) * ts;
           c.flingVx = (c.flingVx || 0) * decay985;
@@ -2972,26 +3391,39 @@ export default function App() {
           c.radius = Math.max(10, Math.hypot(rx, ry));
           c.angle = Math.atan2(ry, rx) - vortexRotation;
 
-          if (Math.hypot(c.flingVx || 0, c.flingVy || 0) < 0.25 && !isInsideNebulaZone(c.flingPosX, c.flingPosY)) {
+          if (Math.hypot(c.flingVx || 0, c.flingVy || 0) < 0.25) {
+            const rawTx = -(ry / 0.7) * 1.2;
+            const rawTy = (rx / 1.2) * 0.7;
+            const tangDot = (c.flingVx || 0) * rawTx + (c.flingVy || 0) * rawTy;
+            const dirSign = Math.abs(tangDot) > 0.0001 ? Math.sign(tangDot) : Math.sign(c.speed || 1) || 1;
+            const baseSpeed = c.specialType
+              ? c.specialType === 'gas_giant'
+                ? 0.00185
+                : c.specialType === 'red_planet'
+                  ? 0.0022
+                  : c.specialType === 'ice_planet'
+                    ? 0.0024
+                    : 0.001
+              : c.isHyperFast
+                ? 0.015
+                : 0.003;
             c.isFlinging = false;
-            c.speed = c.specialType ? (c.specialType === 'gas_giant' ? 0.00185 : 0.001) : (c.isHyperFast ? 0.015 : 0.003);
-          } else if (Math.hypot(c.flingVx || 0, c.flingVy || 0) < 0.25) {
-            c.isFlinging = false;
-            c.speed = c.specialType ? (c.specialType === 'gas_giant' ? 0.00185 : 0.001) : (c.isHyperFast ? 0.015 : 0.003);
+            c.speed = dirSign * baseSpeed;
+            c.perturbX = 0;
+            c.perturbY = 0;
           }
         }
       }
 
-      // Uncommon spawn of hyper-fast comets (clean 2D hyperbolic slingshot flyby past central vortex)
+      // Uncommon spawn of hyper-fast comets (clean 2D hyperbolic slingshot flyby past central vortex; allow up to 2 active)
       if (now - lastHyperCometSpawn > nextHyperCometInterval) {
-        let hasHyperComet = false;
+        let hyperCometCount = 0;
         for (let hc = 0; hc < comets.length; hc++) {
           if (comets[hc].isHyperFast) {
-            hasHyperComet = true;
-            break;
+            hyperCometCount++;
           }
         }
-        if (!hasHyperComet) {
+        if (hyperCometCount < 2) {
           lastHyperCometSpawn = now;
           nextHyperCometInterval = 8500 + Math.random() * 9500;
 
@@ -3037,7 +3469,7 @@ export default function App() {
         }
       }
 
-      // Gravitational Pull from Sun (within ~48px) and Mini Black Hole (within ~90px)
+      // Gravitational Pull from Gas Giant (~44px), Sun (~48px), Hawking Star (~62px), and Mini Black Hole (~90px)
       for (let j = 0; j < comets.length; j++) {
         const source = comets[j];
         if (!source || !source.specialType || source.isHeld) continue;
@@ -3046,7 +3478,32 @@ export default function App() {
         const sx = srcPos.x;
         const sy = srcPos.y;
 
-        if (source.specialType === 'sun' || source.specialType === 'hawking_star') {
+        if (source.specialType === 'gas_giant') {
+          const pullRadius = 44;
+          for (let k = 0; k < comets.length; k++) {
+            if (k === j) continue;
+            const target = comets[k];
+            if (target.isHeld) continue;
+            if (target.specialType && target.specialType !== 'earth' && target.specialType !== 'red_planet' && target.specialType !== 'ice_planet') continue;
+            const tgtPos = getCometPos(target, dynamicCenterX, dynamicCenterY);
+            const tx = tgtPos.x;
+            const ty = tgtPos.y;
+            const d = Math.hypot(sx - tx, sy - ty);
+            if (d < pullRadius && d > 2) {
+              const pull = ((pullRadius - d) / pullRadius) * (target.specialType ? 0.28 : 0.48) * ts;
+              if (target.isHyperFast) {
+                target.hyperVx = (target.hyperVx || 0) + ((sx - tx) / d) * pull * 0.2;
+                target.hyperVy = (target.hyperVy || 0) + ((sy - ty) / d) * pull * 0.2;
+              } else if (target.isFlinging) {
+                target.flingVx = (target.flingVx || 0) + ((sx - tx) / d) * pull * 0.32;
+                target.flingVy = (target.flingVy || 0) + ((sy - ty) / d) * pull * 0.32;
+              } else {
+                target.perturbX += ((sx - tx) / d) * pull;
+                target.perturbY += ((sy - ty) / d) * pull;
+              }
+            }
+          }
+        } else if (source.specialType === 'sun' || source.specialType === 'hawking_star') {
           const isHawk = source.specialType === 'hawking_star';
           const pullRadius = isHawk ? 62 : 48;
           for (let k = 0; k < comets.length; k++) {
@@ -3063,6 +3520,9 @@ export default function App() {
               if (target.isHyperFast) {
                 target.hyperVx = (target.hyperVx || 0) + ((sx - tx) / d) * pull * 0.25;
                 target.hyperVy = (target.hyperVy || 0) + ((sy - ty) / d) * pull * 0.25;
+              } else if (target.isFlinging) {
+                target.flingVx = (target.flingVx || 0) + ((sx - tx) / d) * pull * 0.42;
+                target.flingVy = (target.flingVy || 0) + ((sy - ty) / d) * pull * 0.42;
               } else {
                 target.perturbX += ((sx - tx) / d) * pull;
                 target.perturbY += ((sy - ty) / d) * pull;
@@ -3083,6 +3543,9 @@ export default function App() {
               if (target.isHyperFast) {
                 target.hyperVx = (target.hyperVx || 0) + ((sx - tx) / d) * pull * 0.35;
                 target.hyperVy = (target.hyperVy || 0) + ((sy - ty) / d) * pull * 0.35;
+              } else if (target.isFlinging) {
+                target.flingVx = (target.flingVx || 0) + ((sx - tx) / d) * pull * 0.55;
+                target.flingVy = (target.flingVy || 0) + ((sy - ty) / d) * pull * 0.55;
               } else {
                 target.perturbX += ((sx - tx) / d) * pull;
                 target.perturbY += ((sy - ty) / d) * pull;
@@ -3092,10 +3555,523 @@ export default function App() {
         }
       }
 
+      // Large Living Earth Pre-Collision Defense:
+      // - Vs. Regular Earth: fires a massive nuclear missile to destroy it before impact
+      // - Vs. Another Large Living Earth: both activate protective shields & alter gravitational trajectories
+      // - Vs. Red Planet: shoots a few deflector nukes to alter Red Planet's trajectory & keep self safe
+      // - Vs. Gas Giant: lasers straight through the middle so Living Earth passes right through
+      // - Vs. Super Gas Giant: passes straight through, acquires lame rings, & nukes any colliding moon into ring-enlarging debris
+      for (let leIdx = comets.length - 1; leIdx >= 0; leIdx--) {
+        const living = comets[leIdx];
+        if (!living || living.specialType !== 'earth' || !living.isLivingEarth || living.isHeld) continue;
+        const lPos = getCometPos(living, dynamicCenterX, dynamicCenterY);
+
+        for (let reIdx = comets.length - 1; reIdx >= 0; reIdx--) {
+          if (reIdx === leIdx) continue;
+          const other = comets[reIdx];
+          if (!other || other.isHeld) continue;
+
+          if (other.specialType === 'earth') {
+            if (other.isLivingEarth) {
+              if (reIdx < leIdx) continue;
+              const oPos = getCometPos(other, dynamicCenterX, dynamicCenterY);
+              const dx = lPos.x - oPos.x;
+              const dy = lPos.y - oPos.y;
+              const dLiving = Math.hypot(dx, dy);
+              if (dLiving <= 78) {
+                const wasShielded = (living.shieldTimerMs || 0) > 200 || (other.shieldTimerMs || 0) > 200;
+                living.shieldTimerMs = 1200;
+                other.shieldTimerMs = 1200;
+
+                const safeD = dLiving || 1;
+                const nx = dx / safeD;
+                const ny = dy / safeD;
+                const txSide = -ny;
+                const tySide = nx;
+                const strength = ((78 - dLiving) / 78) * 1.45 + 0.35;
+
+                if (living.isFlinging) {
+                  living.flingVx = (living.flingVx || 0) + (nx * 1.3 + txSide * 1.1) * strength * ts;
+                  living.flingVy = (living.flingVy || 0) + (ny * 1.3 + tySide * 1.1) * strength * ts;
+                } else {
+                  const lRx = lPos.x - dynamicCenterX;
+                  const lRy = lPos.y - dynamicCenterY;
+                  const radSign = (lRx * nx + lRy * ny) >= 0 ? 1 : -1;
+                  living.radius = Math.max(TIDAL_DISRUPTION_R + 14, living.radius + radSign * 0.9 * strength * ts);
+                  living.perturbX += (nx * 1.6 + txSide * 1.4) * strength * ts;
+                  living.perturbY += (ny * 1.6 + tySide * 1.4) * strength * ts;
+                  living.angle += 0.004 * strength * ts;
+                }
+
+                if (other.isFlinging) {
+                  other.flingVx = (other.flingVx || 0) - (nx * 1.3 + txSide * 1.1) * strength * ts;
+                  other.flingVy = (other.flingVy || 0) - (ny * 1.3 + tySide * 1.1) * strength * ts;
+                } else {
+                  const oRx = oPos.x - dynamicCenterX;
+                  const oRy = oPos.y - dynamicCenterY;
+                  const oRadSign = (oRx * (-nx) + oRy * (-ny)) >= 0 ? 1 : -1;
+                  other.radius = Math.max(TIDAL_DISRUPTION_R + 14, other.radius + oRadSign * 0.9 * strength * ts);
+                  other.perturbX -= (nx * 1.6 + txSide * 1.4) * strength * ts;
+                  other.perturbY -= (ny * 1.6 + tySide * 1.4) * strength * ts;
+                  other.angle -= 0.004 * strength * ts;
+                }
+
+                if (!wasShielded) {
+                  playCelestialTierSound('holdlock', sfxVolumeRef.current);
+                  ripples.push(
+                    { x: lPos.x, y: lPos.y, radius: living.size + 2, maxRadius: 56, alpha: 0.85, speed: 3.2, lineWidth: 1.8, color: '#67e8f9' },
+                    { x: oPos.x, y: oPos.y, radius: other.size + 2, maxRadius: 56, alpha: 0.85, speed: 3.2, lineWidth: 1.8, color: '#67e8f9' }
+                  );
+                }
+              }
+              continue;
+            }
+
+            if (spaceNukes.some((n) => n.targetComet === other && n.nukeMode !== 'deflect_red' && n.nukeMode !== 'moon_debris')) continue;
+            const oPos = getCometPos(other, dynamicCenterX, dynamicCenterY);
+            const dEarth = Math.hypot(oPos.x - lPos.x, oPos.y - lPos.y);
+            if (dEarth <= 78) {
+              const launchAng = Math.atan2(oPos.y - lPos.y, oPos.x - lPos.x);
+              const launchSpd = 15.0;
+              const spawnX = lPos.x + Math.cos(launchAng) * (living.size + 4);
+              const spawnY = lPos.y + Math.sin(launchAng) * (living.size + 4);
+              spaceNukes.push({
+                x: spawnX,
+                y: spawnY,
+                vx: Math.cos(launchAng) * launchSpd,
+                vy: Math.sin(launchAng) * launchSpd,
+                angle: launchAng,
+                targetComet: other,
+                trail: [],
+                ageMs: 0,
+                isMassive: true,
+                nukeMode: 'destroy',
+                sourceBody: living,
+              });
+              playCelestialTierSound('fling', sfxVolumeRef.current);
+              ripples.push({
+                x: spawnX,
+                y: spawnY,
+                radius: 3,
+                maxRadius: 42,
+                alpha: 0.95,
+                speed: 3.8,
+                lineWidth: 2.2,
+                color: '#ef4444',
+              });
+              for (let sp = 0; sp < 10; sp++) {
+                const ang = launchAng + Math.PI + (Math.random() - 0.5) * 1.0;
+                sparks.push({
+                  x: spawnX,
+                  y: spawnY,
+                  vx: Math.cos(ang) * (Math.random() * 2.4 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.4 + 0.8),
+                  alpha: 0.95,
+                  size: 1.7,
+                  color: sp % 2 === 0 ? '#fbbf24' : '#ef4444',
+                });
+              }
+            }
+          } else if (other.specialType === 'red_planet') {
+            if (other.passThroughUntil && now < other.passThroughUntil) continue;
+            if (spaceNukes.some((n) => n.targetComet === other && n.nukeMode === 'deflect_red')) continue;
+            const oPos = getCometPos(other, dynamicCenterX, dynamicCenterY);
+            const dRed = Math.hypot(oPos.x - lPos.x, oPos.y - lPos.y);
+            if (dRed <= 86) {
+              living.shieldTimerMs = Math.max(living.shieldTimerMs || 0, 950);
+              const baseAng = Math.atan2(oPos.y - lPos.y, oPos.x - lPos.x);
+              const spreadOffsets = [-0.18, 0, 0.18];
+              for (let kN = 0; kN < spreadOffsets.length; kN++) {
+                const nAng = baseAng + spreadOffsets[kN];
+                const launchSpd = 14.5 + kN * 0.5;
+                const spawnX = lPos.x + Math.cos(nAng) * (living.size + 4);
+                const spawnY = lPos.y + Math.sin(nAng) * (living.size + 4);
+                spaceNukes.push({
+                  x: spawnX,
+                  y: spawnY,
+                  vx: Math.cos(nAng) * launchSpd,
+                  vy: Math.sin(nAng) * launchSpd,
+                  angle: nAng,
+                  targetComet: other,
+                  trail: [],
+                  ageMs: 0,
+                  isMassive: false,
+                  nukeMode: 'deflect_red',
+                  sourceBody: living,
+                });
+              }
+              playCelestialTierSound('fling', sfxVolumeRef.current);
+              ripples.push({
+                x: lPos.x,
+                y: lPos.y,
+                radius: living.size + 2,
+                maxRadius: 54,
+                alpha: 0.9,
+                speed: 3.6,
+                lineWidth: 2.0,
+                color: '#38bdf8',
+              });
+            }
+          } else if (other.specialType === 'gas_giant') {
+            const gPos = getCometPos(other, dynamicCenterX, dynamicCenterY);
+            // 1. Check any orbiting moons of this Gas Giant / Super Gas Giant approaching Living Earth
+            if (other.moons && other.moons.length > 0) {
+              for (let mIdx = 0; mIdx < other.moons.length; mIdx++) {
+                const mn = other.moons[mIdx];
+                if (!mn.moonId) mn.moonId = nextCelestialId++;
+                if (spaceNukes.some((n) => n.nukeMode === 'moon_debris' && n.targetComet === other && n.targetMoonId === mn.moonId)) {
+                  continue;
+                }
+                const mPos = getGasGiantMoonPos(other, gPos.x, gPos.y, mn);
+                const dMoon = Math.hypot(mPos.x - lPos.x, mPos.y - lPos.y);
+                if (dMoon <= 76) {
+                  const nAng = Math.atan2(mPos.y - lPos.y, mPos.x - lPos.x);
+                  const spawnX = lPos.x + Math.cos(nAng) * (living.size + 4);
+                  const spawnY = lPos.y + Math.sin(nAng) * (living.size + 4);
+                  spaceNukes.push({
+                    x: spawnX,
+                    y: spawnY,
+                    vx: Math.cos(nAng) * 16.0,
+                    vy: Math.sin(nAng) * 16.0,
+                    angle: nAng,
+                    targetComet: other,
+                    targetMoonId: mn.moonId,
+                    trail: [],
+                    ageMs: 0,
+                    isMassive: true,
+                    nukeMode: 'moon_debris',
+                    sourceBody: living,
+                  });
+                  playCelestialTierSound('fling', sfxVolumeRef.current);
+                }
+              }
+            }
+
+            const dGas = Math.hypot(gPos.x - lPos.x, gPos.y - lPos.y);
+            if (other.isSuperGasGiant) {
+              // Super Gas Giant: Living Earth passes right through it & gets lame rings
+              if (dGas <= living.size + other.size + 6) {
+                if (!living.passThroughUntil || now > living.passThroughUntil) {
+                  living.passThroughUntil = now + 1100;
+                  living.shieldTimerMs = 1000;
+                  living.hasLameRings = true;
+                  living.ringTilt = 0.28;
+                  living.ringAngle = living.ringAngle || 0;
+                  living.pulseAnim = 1.0;
+                  other.pulseAnim = 1.0;
+                  playCelestialTierSound('gasgiant', sfxVolumeRef.current);
+                  ripples.push({
+                    x: lPos.x,
+                    y: lPos.y,
+                    radius: living.size + 2,
+                    maxRadius: 86,
+                    alpha: 0.9,
+                    speed: 3.8,
+                    lineWidth: 2.2,
+                    color: '#94a3b8',
+                  });
+                  for (let sp = 0; sp < 14; sp++) {
+                    const ang = (Math.PI * 2 * sp) / 14;
+                    sparks.push({
+                      x: lPos.x,
+                      y: lPos.y,
+                      vx: Math.cos(ang) * (Math.random() * 2.4 + 0.9),
+                      vy: Math.sin(ang) * (Math.random() * 2.4 + 0.9),
+                      alpha: 0.9,
+                      size: 1.5,
+                      color: sp % 2 === 0 ? '#cbd5e1' : '#38bdf8',
+                    });
+                  }
+                }
+              }
+            } else if (dGas <= living.size + other.size + 32) {
+              // Regular Gas Giant: Living Earth lasers straight through its middle & passes right through!
+              living.shieldTimerMs = 1100;
+              living.pulseAnim = 1.0;
+              const cutAng = Math.atan2(gPos.y - lPos.y, gPos.x - lPos.x);
+              const beamLen = dGas + other.size * 2.4 + 28;
+              laserBeams.push({
+                x1: lPos.x + Math.cos(cutAng) * living.size,
+                y1: lPos.y + Math.sin(cutAng) * living.size,
+                x2: lPos.x + Math.cos(cutAng) * beamLen,
+                y2: lPos.y + Math.sin(cutAng) * beamLen,
+                alpha: 1.0,
+                width: 4.5,
+                color: '#00f2fe',
+              });
+
+              // Eject any attached moons outward as free Earth-moons
+              if (other.moons && other.moons.length > 0) {
+                for (let m = 0; m < other.moons.length; m++) {
+                  const mn = other.moons[m];
+                  const mPos = getGasGiantMoonPos(other, gPos.x, gPos.y, mn);
+                  const ejAng = Math.atan2(mPos.y - gPos.y, mPos.x - gPos.x) + (Math.random() - 0.5) * 0.4;
+                  const ejSpd = 3.0 + Math.random() * 1.4;
+                  const mRx = (mPos.x - dynamicCenterX) / 1.2;
+                  const mRy = (mPos.y - dynamicCenterY) / 0.7;
+                  comets.push({
+                    angle: Math.atan2(mRy, mRx) - vortexRotation,
+                    radius: Math.max(12, Math.hypot(mRx, mRy)),
+                    originalRadius: Math.max(12, Math.hypot(mRx, mRy)),
+                    speed: other.speed || 0.0016,
+                    size: mn.size,
+                    alpha: 1.0,
+                    originalSize: mn.size,
+                    perturbX: 0,
+                    perturbY: 0,
+                    isBreakingApart: false,
+                    destructionProgress: 0,
+                    color: '#fff1f2',
+                    isPermanent: true,
+                    specialType: 'earth',
+                    isRedWhiteMoon: true,
+                    hasMoonRing: mn.hasRing,
+                    isHotRedMoon: mn.isHotRed,
+                    isWaterMoon: mn.hasWater,
+                    ringDust: mn.ringDust,
+                    mass: 1.4,
+                    isFlinging: true,
+                    flingPosX: mPos.x,
+                    flingPosY: mPos.y,
+                    flingVx: Math.cos(ejAng) * ejSpd,
+                    flingVy: Math.sin(ejAng) * ejSpd,
+                  });
+                }
+                other.moons = undefined;
+              }
+
+              // Cleave Gas Giant in half with dual perpendicular gas debris bursts
+              playCelestialTierSound('supernova', sfxVolumeRef.current);
+              ripples.push(
+                { x: gPos.x, y: gPos.y, radius: 6, maxRadius: 155, alpha: 1.0, speed: 5.5, lineWidth: 3.4, color: '#00f2fe' },
+                { x: gPos.x, y: gPos.y, radius: 8, maxRadius: 120, alpha: 0.92, speed: 4.4, lineWidth: 2.6, color: '#ec4899' }
+              );
+              const perpAng = cutAng + Math.PI * 0.5;
+              for (let sp = 0; sp < 34; sp++) {
+                const side = sp % 2 === 0 ? 1 : -1;
+                const ang = perpAng + (side < 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.75;
+                const spd = 1.8 + Math.random() * 4.4;
+                sparks.push({
+                  x: gPos.x,
+                  y: gPos.y,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  alpha: 0.98,
+                  size: Math.random() * 2.2 + 1.2,
+                  color: sp % 3 === 0 ? '#00f2fe' : sp % 3 === 1 ? '#ec4899' : '#fbbf24',
+                });
+              }
+              for (let db = 0; db < 16; db++) {
+                const side = db % 2 === 0 ? 1 : -1;
+                const ang = perpAng + (side < 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.45;
+                const spd = 2.0 + Math.random() * 3.6;
+                breakupDebris.push({
+                  x: gPos.x + Math.cos(ang) * 4,
+                  y: gPos.y + Math.sin(ang) * 4,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  alpha: 0.96,
+                  size: Math.random() * 2.6 + 1.8,
+                  color: db % 2 === 0 ? '#d97706' : '#ec4899',
+                });
+              }
+
+              comets.splice(reIdx, 1);
+              if (reIdx < leIdx) leIdx--;
+            }
+          } else if (other.specialType === 'ice_planet') {
+            if (spaceNukes.some((n) => n.targetComet === other && n.nukeMode === 'ice_dust')) continue;
+            const oPos = getCometPos(other, dynamicCenterX, dynamicCenterY);
+            const dIce = Math.hypot(oPos.x - lPos.x, oPos.y - lPos.y);
+            if (dIce <= 88) {
+              const launchAng = Math.atan2(oPos.y - lPos.y, oPos.x - lPos.x);
+              const launchSpd = 15.5;
+              const spawnX = lPos.x + Math.cos(launchAng) * (living.size + 4);
+              const spawnY = lPos.y + Math.sin(launchAng) * (living.size + 4);
+              spaceNukes.push({
+                x: spawnX,
+                y: spawnY,
+                vx: Math.cos(launchAng) * launchSpd,
+                vy: Math.sin(launchAng) * launchSpd,
+                angle: launchAng,
+                targetComet: other,
+                trail: [],
+                ageMs: 0,
+                isMassive: false,
+                nukeMode: 'ice_dust',
+                sourceBody: living,
+              });
+              playCelestialTierSound('fling', sfxVolumeRef.current);
+              ripples.push({
+                x: spawnX,
+                y: spawnY,
+                radius: 3,
+                maxRadius: 36,
+                alpha: 0.92,
+                speed: 3.8,
+                lineWidth: 1.9,
+                color: '#bae6fd',
+              });
+              for (let sp = 0; sp < 8; sp++) {
+                const ang = launchAng + Math.PI + (Math.random() - 0.5) * 0.9;
+                sparks.push({
+                  x: spawnX,
+                  y: spawnY,
+                  vx: Math.cos(ang) * (Math.random() * 2.0 + 0.7),
+                  vy: Math.sin(ang) * (Math.random() * 2.0 + 0.7),
+                  alpha: 0.92,
+                  size: 1.5,
+                  color: sp % 2 === 0 ? '#bae6fd' : '#fbbf24',
+                });
+              }
+            }
+          } else if (!other.specialType && other.isHyperFast) {
+            // Living Earth activates its protective shield, launches a fast nuclear interceptor against Hyper-Fast Comets,
+            // and lowers the shield once the interceptor destroys it
+            const oPos = getCometPos(other, dynamicCenterX, dynamicCenterY);
+            const dHyper = Math.hypot(oPos.x - lPos.x, oPos.y - lPos.y);
+            if (dHyper <= 215) {
+              const wasShielded = (living.shieldTimerMs || 0) > 150;
+              living.shieldTimerMs = Math.max(living.shieldTimerMs || 0, 2200);
+              if (!wasShielded) {
+                playCelestialTierSound('holdlock', sfxVolumeRef.current);
+                ripples.push({
+                  x: lPos.x,
+                  y: lPos.y,
+                  radius: living.size + 3,
+                  maxRadius: 62,
+                  alpha: 0.92,
+                  speed: 3.6,
+                  lineWidth: 2.0,
+                  color: '#67e8f9',
+                });
+              }
+              if (!spaceNukes.some((n) => n.targetComet === other && n.sourceBody === living)) {
+                const launchAng = Math.atan2(oPos.y - lPos.y, oPos.x - lPos.x);
+                const launchSpd = 29.0;
+                const spawnX = lPos.x + Math.cos(launchAng) * (living.size + 5);
+                const spawnY = lPos.y + Math.sin(launchAng) * (living.size + 5);
+                spaceNukes.push({
+                  x: spawnX,
+                  y: spawnY,
+                  vx: Math.cos(launchAng) * launchSpd,
+                  vy: Math.sin(launchAng) * launchSpd,
+                  angle: launchAng,
+                  targetComet: other,
+                  trail: [],
+                  ageMs: 0,
+                  isMassive: false,
+                  nukeMode: 'destroy',
+                  sourceBody: living,
+                });
+                playCelestialTierSound('fling', sfxVolumeRef.current);
+                ripples.push({
+                  x: spawnX,
+                  y: spawnY,
+                  radius: 3,
+                  maxRadius: 38,
+                  alpha: 0.94,
+                  speed: 4.2,
+                  lineWidth: 2.0,
+                  color: '#fbbf24',
+                });
+                for (let sp = 0; sp < 10; sp++) {
+                  const ang = launchAng + Math.PI + (Math.random() - 0.5) * 0.9;
+                  sparks.push({
+                    x: spawnX,
+                    y: spawnY,
+                    vx: Math.cos(ang) * (Math.random() * 2.4 + 0.8),
+                    vy: Math.sin(ang) * (Math.random() * 2.4 + 0.8),
+                    alpha: 0.94,
+                    size: 1.5,
+                    color: sp % 2 === 0 ? '#fbbf24' : '#00f2fe',
+                  });
+                }
+              }
+            }
+          } else if (
+            other.specialType === 'sun' ||
+            other.specialType === 'hawking_star' ||
+            other.specialType === 'blackhole'
+          ) {
+            // Living Earth develops planetary propellers (and opens its shield against Ringed Suns) before collision
+            const oPos = getCometPos(other, dynamicCenterX, dynamicCenterY);
+            const dx = lPos.x - oPos.x;
+            const dy = lPos.y - oPos.y;
+            const dHazard = Math.hypot(dx, dy);
+            const isRingedSun = other.specialType === 'sun' && Boolean(other.hasRings);
+            const otherHazardR = isRingedSun ? Math.max(other.ringRadius || 26, other.size * 2.0) : other.size;
+            const avoidDist = living.size + otherHazardR + (other.specialType === 'blackhole' ? 54 : isRingedSun ? 36 : 44);
+            if (dHazard <= avoidDist) {
+              const safeD = dHazard || 1;
+              const nx = dx / safeD;
+              const ny = dy / safeD;
+              const sideX = -ny;
+              const sideY = nx;
+              // Choose perpendicular flank aligned with outward/orbital clear path
+              const toCenterCross = (lPos.x - dynamicCenterX) * sideX + (lPos.y - dynamicCenterY) * sideY;
+              const tangSign = toCenterCross >= 0 ? 1 : -1;
+              const rawEscX = nx * 0.72 + sideX * tangSign * 0.69;
+              const rawEscY = ny * 0.72 + sideY * tangSign * 0.69;
+              const escLen = Math.hypot(rawEscX, rawEscY) || 1;
+              const ex = rawEscX / escLen;
+              const ey = rawEscY / escLen;
+
+              const wasPropelling = (living.propellerTimerMs || 0) > 150;
+              const wasShielded = (living.shieldTimerMs || 0) > 150;
+              living.propellerTimerMs = 1500;
+              living.propellerAngle = Math.atan2(ey, ex);
+              if (isRingedSun) {
+                living.shieldTimerMs = Math.max(living.shieldTimerMs || 0, 1200);
+              }
+
+              const urgency = ((avoidDist - dHazard) / avoidDist) * 1.65 + 0.55;
+              if (living.isFlinging) {
+                living.flingVx = (living.flingVx || 0) + ex * urgency * 2.2 * ts;
+                living.flingVy = (living.flingVy || 0) + ey * urgency * 2.2 * ts;
+              } else {
+                const lRx = lPos.x - dynamicCenterX;
+                const lRy = lPos.y - dynamicCenterY;
+                const radSign = lRx * ex + lRy * ey >= 0 ? 1 : -1;
+                living.radius = Math.max(TIDAL_DISRUPTION_R + 14, living.radius + radSign * 1.45 * urgency * ts);
+                living.perturbX += ex * urgency * 2.8 * ts;
+                living.perturbY += ey * urgency * 2.8 * ts;
+                living.angle += tangSign * 0.0075 * urgency * ts;
+              }
+
+              if (!wasPropelling || (isRingedSun && !wasShielded)) {
+                playCelestialTierSound(isRingedSun ? 'holdlock' : 'spaceship', sfxVolumeRef.current);
+                ripples.push({
+                  x: lPos.x,
+                  y: lPos.y,
+                  radius: living.size + 3,
+                  maxRadius: 58,
+                  alpha: 0.9,
+                  speed: 3.4,
+                  lineWidth: 1.8,
+                  color: isRingedSun ? '#67e8f9' : '#38bdf8',
+                });
+              }
+              if (Math.random() < 0.75) {
+                sparks.push({
+                  x: lPos.x - ex * (living.size + 4),
+                  y: lPos.y - ey * (living.size + 4),
+                  vx: -ex * (1.8 + Math.random() * 2.0) + (Math.random() - 0.5) * 0.9,
+                  vy: -ey * (1.8 + Math.random() * 2.0) + (Math.random() - 0.5) * 0.9,
+                  alpha: 0.92,
+                  size: 1.5,
+                  color: Math.random() > 0.45 ? '#38bdf8' : '#e0f2fe',
+                });
+              }
+            }
+          }
+        }
+      }
+
       // Mutual Collision & Absorption between celestial bodies
       for (let j = comets.length - 1; j >= 0; j--) {
         const predator = comets[j];
-        if (!predator || !predator.specialType) continue;
+        if (!predator || (!predator.specialType && !predator.isHyperFast)) continue;
 
         const predPos = getCometPos(predator, dynamicCenterX, dynamicCenterY);
         const px = predPos.x;
@@ -3111,8 +4087,580 @@ export default function App() {
           const ty = preyPos.y;
 
           const d = Math.hypot(px - tx, py - ty);
+
+          // Ringed Sun plasma rings:
+          // - Shreds grazing comets (turning standard comets into 2m glowing ring dust)
+          // - Thaws out & dissipates Ice Planets into steam
+          // - Living Earth raises its cyan energy shield & deflects safely off the plasma ring
+          // - Regular Earth grazing the ring retains its size, turns into a Red Planet, & launches an escaping Spaceship
+          // - Detached Moon grazing turns hot red (boiling off any water)
+          if (
+            predator.specialType === 'sun' &&
+            predator.hasRings &&
+            !predator.isHeld &&
+            !prey.isHeld &&
+            (!prey.specialType || prey.specialType === 'earth' || prey.specialType === 'ice_planet')
+          ) {
+            const ringR = Math.max(predator.ringRadius || 26, predator.size * 2.0);
+            if (d <= ringR + prey.size + 4 && d > predator.size + prey.size + 4.5) {
+              const cosR = Math.cos(0.35);
+              const sinR = Math.sin(0.35);
+              const relX = tx - px;
+              const relY = ty - py;
+              const lx = relX * cosR - relY * sinR;
+              const ly = relX * sinR + relY * cosR;
+              const rTilt = predator.ringTilt || 0.42;
+              const ellipR = Math.hypot(lx, ly / rTilt);
+              if (ellipR >= ringR * 0.78 && ellipR <= ringR * 1.14) {
+                if (prey.specialType === 'ice_planet') {
+                  // Thaw out & dissipate Ice Planet into steam
+                  predator.pulseAnim = 1.0;
+                  playCelestialTierSound('absorb', sfxVolumeRef.current);
+                  ripples.push(
+                    { x: tx, y: ty, radius: prey.size, maxRadius: 72, alpha: 0.92, speed: 3.8, lineWidth: 2.2, color: '#bae6fd' },
+                    { x: tx, y: ty, radius: prey.size * 0.7, maxRadius: 50, alpha: 0.85, speed: 3.2, lineWidth: 1.6, color: '#fbbf24' }
+                  );
+                  for (let sp = 0; sp < 18; sp++) {
+                    const ang = (Math.PI * 2 * sp) / 18 + (Math.random() - 0.5) * 0.3;
+                    sparks.push({
+                      x: tx,
+                      y: ty,
+                      vx: Math.cos(ang) * (Math.random() * 2.6 + 0.9),
+                      vy: Math.sin(ang) * (Math.random() * 2.6 + 0.9),
+                      alpha: 0.92,
+                      size: 1.6,
+                      color: sp % 3 === 0 ? '#ffffff' : sp % 3 === 1 ? '#bae6fd' : '#fef08a',
+                    });
+                  }
+                  comets.splice(k, 1);
+                  if (k < j) j--;
+                  continue;
+                }
+
+                if (prey.specialType === 'earth') {
+                  if (prey.isLivingEarth) {
+                    const wasShielded = (prey.shieldTimerMs || 0) > 150;
+                    prey.shieldTimerMs = Math.max(prey.shieldTimerMs || 0, 1200);
+                    const safeD = d || 1;
+                    const nx = (tx - px) / safeD;
+                    const ny = (ty - py) / safeD;
+                    if (prey.isFlinging) {
+                      prey.flingVx = (prey.flingVx || 0) + nx * 1.4;
+                      prey.flingVy = (prey.flingVy || 0) + ny * 1.4;
+                    } else {
+                      prey.perturbX += nx * 10;
+                      prey.perturbY += ny * 10;
+                      prey.radius = Math.max(TIDAL_DISRUPTION_R + 14, prey.radius + 5);
+                    }
+                    if (!wasShielded) {
+                      playCelestialTierSound('holdlock', sfxVolumeRef.current);
+                      ripples.push({
+                        x: tx,
+                        y: ty,
+                        radius: prey.size + 4,
+                        maxRadius: 58,
+                        alpha: 0.92,
+                        speed: 3.6,
+                        lineWidth: 2.0,
+                        color: '#67e8f9',
+                      });
+                    }
+                    continue;
+                  }
+                  if (prey.isRedWhiteMoon) {
+                    if (!prey.isHotRedMoon || prey.isWaterMoon) {
+                      const wasWater = Boolean(prey.isWaterMoon);
+                      prey.isHotRedMoon = true;
+                      prey.isWaterMoon = false;
+                      prey.pulseAnim = 1.0;
+                      playCelestialTierSound(wasWater ? 'absorb' : 'sun', sfxVolumeRef.current);
+                      ripples.push({
+                        x: tx,
+                        y: ty,
+                        radius: prey.size + 1,
+                        maxRadius: wasWater ? 52 : 42,
+                        alpha: 0.9,
+                        speed: 3.4,
+                        lineWidth: 1.8,
+                        color: wasWater ? '#bae6fd' : '#ef4444',
+                      });
+                      if (wasWater) {
+                        for (let st = 0; st < 14; st++) {
+                          const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.2;
+                          sparks.push({
+                            x: tx + (Math.random() - 0.5) * 4,
+                            y: ty + (Math.random() - 0.5) * 4,
+                            vx: Math.cos(ang) * (0.9 + Math.random() * 1.9),
+                            vy: Math.sin(ang) * (1.2 + Math.random() * 2.1) - 0.5,
+                            alpha: 0.94,
+                            size: 1.45 + Math.random() * 0.9,
+                            color: st % 3 === 0 ? '#ffffff' : st % 3 === 1 ? '#e0f2fe' : '#bae6fd',
+                          });
+                        }
+                      }
+                    }
+                    continue;
+                  }
+
+                  // Regular Earth grazing Ringed Sun's plasma ring: retains exact size, becomes Red Planet, & ship escapes!
+                  predator.pulseAnim = 1.0;
+                  prey.specialType = 'red_planet';
+                  prey.isLivingEarth = false;
+                  prey.hasSlimRing = false;
+                  prey.slimRingRemainingMs = 0;
+                  prey.hasLameRings = false;
+                  prey.frostLevel = 0;
+                  prey.frostDust = undefined;
+                  prey.ringDust = undefined;
+                  prey.nebulaHoverTimer = 0;
+                  prey.originalSize = prey.size;
+                  prey.speed = Math.sign(prey.speed || 1) * 0.0022;
+                  prey.color = '#ef4444';
+                  prey.pulseAnim = 1.0;
+
+                  playCelestialTierSound('redplanet', sfxVolumeRef.current);
+                  ripples.push({
+                    x: tx,
+                    y: ty,
+                    radius: prey.size,
+                    maxRadius: 96,
+                    alpha: 0.95,
+                    speed: 3.8,
+                    lineWidth: 2.4,
+                    color: '#f97316',
+                  });
+                  for (let sp = 0; sp < 14; sp++) {
+                    const ang = (Math.PI * 2 * sp) / 14;
+                    sparks.push({
+                      x: tx,
+                      y: ty,
+                      vx: Math.cos(ang) * (Math.random() * 2.8 + 1.0),
+                      vy: Math.sin(ang) * (Math.random() * 2.8 + 1.0),
+                      alpha: 0.95,
+                      size: 1.7,
+                      color: sp % 2 === 0 ? '#ef4444' : '#fbbf24',
+                    });
+                  }
+
+                  const escAng = Math.atan2(ty - py, tx - px) + (Math.random() - 0.5) * 0.45;
+                  const shipSpd = 5.2 + Math.random() * 1.4;
+                  const launchOffset = prey.size + 9.0;
+                  spaceships.push({
+                    x: tx + Math.cos(escAng) * launchOffset,
+                    y: ty + Math.sin(escAng) * launchOffset,
+                    vx: Math.cos(escAng) * shipSpd,
+                    vy: Math.sin(escAng) * shipSpd,
+                    angle: escAng,
+                    alpha: 1.0,
+                    exhaust: [],
+                    ageMs: 0,
+                  });
+                  playCelestialTierSound('spaceship', sfxVolumeRef.current);
+                  continue;
+                }
+
+                if (prey.isHyperFast) {
+                  // Hyper-Fast Comets temporarily scrape the Ringed Sun plasma ring they streak through
+                  if (!prey.ringScrapeCooldownUntil || now > prey.ringScrapeCooldownUntil) {
+                    prey.ringScrapeCooldownUntil = now + 220;
+                    predator.ringGrazeAngle = Math.atan2(ly / rTilt, lx);
+                    predator.ringGrazeTimerMs = 1550;
+                    predator.pulseAnim = 0.85;
+                    playCelestialTierSound('hyper', sfxVolumeRef.current);
+                    ripples.push({
+                      x: tx,
+                      y: ty,
+                      radius: 3,
+                      maxRadius: 46,
+                      alpha: 0.9,
+                      speed: 4.0,
+                      lineWidth: 1.8,
+                      color: '#00f2fe',
+                    });
+                    for (let s = 0; s < 10; s++) {
+                      const ang = (Math.PI * 2 * s) / 10 + (Math.random() - 0.5) * 0.35;
+                      sparks.push({
+                        x: tx,
+                        y: ty,
+                        vx: Math.cos(ang) * (Math.random() * 2.6 + 0.9),
+                        vy: Math.sin(ang) * (Math.random() * 2.6 + 0.9),
+                        alpha: 0.94,
+                        size: 1.4,
+                        color: s % 2 === 0 ? '#00f2fe' : '#fbbf24',
+                      });
+                    }
+                  }
+                  continue;
+                }
+
+                predator.pulseAnim = 1.0;
+                playCelestialTierSound('absorb', sfxVolumeRef.current);
+                ripples.push({
+                  x: tx,
+                  y: ty,
+                  radius: 3,
+                  maxRadius: 44,
+                  alpha: 0.92,
+                  speed: 4.2,
+                  lineWidth: 2.0,
+                  color: '#fbbf24',
+                });
+                for (let s = 0; s < 10; s++) {
+                  const ang = (Math.PI * 2 * s) / 10 + (Math.random() - 0.5) * 0.3;
+                  sparks.push({
+                    x: tx,
+                    y: ty,
+                    vx: Math.cos(ang) * (Math.random() * 2.8 + 1.0),
+                    vy: Math.sin(ang) * (Math.random() * 2.8 + 1.0),
+                    alpha: 0.95,
+                    size: 1.5,
+                    color: s % 2 === 0 ? '#fef08a' : '#f97316',
+                  });
+                }
+                if (!predator.ringDust) predator.ringDust = [];
+                spawnRingDustFromComet(
+                  predator.ringDust,
+                  Math.atan2(ly / rTilt, lx),
+                  prey.color || '#fef08a',
+                  '#fbbf24'
+                );
+                const prevLen = comets.length;
+                recycleOrRemoveComet(k, comets, initialCometCount, maxDimension);
+                if (comets.length < prevLen && k < j) j--;
+                continue;
+              }
+            }
+          }
+
+          // Gas Giant / Super Gas Giant ring-plane grazing:
+          // - Standard comets touching rings turn into 2-minute orbiting ring dust
+          // - Hyper-Fast comets temporarily scrape the ring sector they streak through
+          // - Detached Moon grazing rings acquires a moon ring
+          // - Red Planet, another Gas Giant, or Regular Earth grazing slightly scuffs the exact ring part hit
+          if (
+            predator.specialType === 'gas_giant' &&
+            !predator.hasNoRings &&
+            !predator.isHeld &&
+            !prey.isHeld &&
+            (!prey.specialType ||
+              (prey.specialType === 'earth' && !prey.isLivingEarth) ||
+              prey.specialType === 'red_planet' ||
+              prey.specialType === 'gas_giant')
+          ) {
+            const gRingR = predator.ringRadius || Math.max(27, predator.size * 1.95);
+            if (d <= gRingR + prey.size + 4 && d > predator.size + prey.size + 4.5) {
+              const cosR = Math.cos(0.35);
+              const sinR = Math.sin(0.35);
+              const relX = tx - px;
+              const relY = ty - py;
+              const lx = relX * cosR - relY * sinR;
+              const ly = relX * sinR + relY * cosR;
+              const rTilt = predator.ringTilt || 0.42;
+              const ellipR = Math.hypot(lx, ly / rTilt);
+              if (ellipR >= gRingR * 0.74 && ellipR <= gRingR * 1.18) {
+                if (!prey.specialType && !prey.isHyperFast) {
+                  if (!predator.ringDust) predator.ringDust = [];
+                  spawnRingDustFromComet(
+                    predator.ringDust,
+                    Math.atan2(ly / rTilt, lx),
+                    prey.color || '#00f2fe',
+                    '#ec4899'
+                  );
+                  for (let sp = 0; sp < 5; sp++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    sparks.push({
+                      x: tx,
+                      y: ty,
+                      vx: Math.cos(ang) * (Math.random() * 1.4 + 0.4),
+                      vy: Math.sin(ang) * (Math.random() * 1.4 + 0.4),
+                      alpha: 0.85,
+                      size: 1.15,
+                      color: sp % 2 === 0 ? '#f472b6' : prey.color || '#38bdf8',
+                    });
+                  }
+                  const prevLen = comets.length;
+                  recycleOrRemoveComet(k, comets, initialCometCount, maxDimension);
+                  if (comets.length < prevLen && k < j) j--;
+                  continue;
+                } else if (!prey.specialType && prey.isHyperFast) {
+                  if (!prey.ringScrapeCooldownUntil || now > prey.ringScrapeCooldownUntil) {
+                    prey.ringScrapeCooldownUntil = now + 220;
+                    predator.ringGrazeAngle = Math.atan2(ly / rTilt, lx);
+                    predator.ringGrazeTimerMs = 1600;
+                    playCelestialTierSound('hyper', sfxVolumeRef.current);
+                    ripples.push({
+                      x: tx,
+                      y: ty,
+                      radius: 3,
+                      maxRadius: 38,
+                      alpha: 0.84,
+                      speed: 3.4,
+                      lineWidth: 1.5,
+                      color: '#00f2fe',
+                    });
+                    for (let sp = 0; sp < 8; sp++) {
+                      const ang = (Math.PI * 2 * sp) / 8 + (Math.random() - 0.5) * 0.35;
+                      sparks.push({
+                        x: tx,
+                        y: ty,
+                        vx: Math.cos(ang) * (Math.random() * 2.2 + 0.7),
+                        vy: Math.sin(ang) * (Math.random() * 2.2 + 0.7),
+                        alpha: 0.9,
+                        size: 1.3,
+                        color: sp % 2 === 0 ? '#00f2fe' : '#f472b6',
+                      });
+                    }
+                  }
+                  continue;
+                } else if (prey.specialType === 'earth' && prey.isRedWhiteMoon) {
+                  if (!prey.hasMoonRing) {
+                    prey.hasMoonRing = true;
+                    prey.ringTilt = 0.38;
+                    prey.ringAngle = 0;
+                    prey.pulseAnim = 1.0;
+                    playCelestialTierSound('dock', sfxVolumeRef.current);
+                    ripples.push({
+                      x: tx,
+                      y: ty,
+                      radius: prey.size + 1,
+                      maxRadius: 42,
+                      alpha: 0.9,
+                      speed: 3.2,
+                      lineWidth: 1.6,
+                      color: '#ec4899',
+                    });
+                  }
+                  continue;
+                } else {
+                  // Red Planet, another Gas Giant, or Regular Earth slightly grazes the Gas Giant's rings
+                  const hitRingAng = Math.atan2(ly / rTilt, lx);
+                  const freshGraze =
+                    (!predator.ringGrazeTimerMs || predator.ringGrazeTimerMs < 1100) &&
+                    (!prey.ringScrapeCooldownUntil || now > prey.ringScrapeCooldownUntil);
+                  predator.ringGrazeAngle = hitRingAng;
+                  predator.ringGrazeTimerMs = 1600;
+                  if (freshGraze) {
+                    prey.ringScrapeCooldownUntil = now + 260;
+                    playSpringBounceSound(sfxVolumeRef.current, Math.max(3, prey.size * 0.5), false);
+                    ripples.push({
+                      x: tx,
+                      y: ty,
+                      radius: 3,
+                      maxRadius: 34,
+                      alpha: 0.75,
+                      speed: 2.8,
+                      lineWidth: 1.4,
+                      color: prey.specialType === 'earth' ? '#38bdf8' : '#ec4899',
+                    });
+                    for (let sp = 0; sp < 8; sp++) {
+                      const ang = (Math.PI * 2 * sp) / 8 + (Math.random() - 0.5) * 0.35;
+                      sparks.push({
+                        x: tx,
+                        y: ty,
+                        vx: Math.cos(ang) * (Math.random() * 1.8 + 0.6),
+                        vy: Math.sin(ang) * (Math.random() * 1.8 + 0.6),
+                        alpha: 0.88,
+                        size: 1.25,
+                        color:
+                          prey.specialType === 'red_planet' && sp % 3 === 0
+                            ? '#f87171'
+                            : sp % 2 === 0
+                              ? '#ec4899'
+                              : '#38bdf8',
+                      });
+                    }
+                  }
+                  continue;
+                }
+              }
+            }
+          }
+
+          // Earth Slim Ring / Living Earth Lame Rings / Detached Moon Ring:
+          // Standard comets turn into 2-minute orbiting ring dust; Hyper-Fast comets temporarily scrape the touched sector
+          if (
+            predator.specialType === 'earth' &&
+            !predator.isHeld &&
+            !prey.specialType &&
+            !prey.isHeld &&
+            ((predator.isRedWhiteMoon && predator.hasMoonRing) ||
+              (!predator.isRedWhiteMoon && predator.hasSlimRing) ||
+              (predator.isLivingEarth && predator.hasLameRings))
+          ) {
+            const pRingR = predator.isRedWhiteMoon
+              ? predator.size * 1.95
+              : predator.isLivingEarth && predator.hasLameRings
+                ? predator.size * 1.62
+                : predator.size * 1.82;
+            const pTilt = predator.isRedWhiteMoon
+              ? 0.42
+              : predator.isLivingEarth && predator.hasLameRings
+                ? 0.28
+                : predator.ringTilt || 0.36;
+            const rotUndo = predator.isRedWhiteMoon
+              ? 0.35
+              : predator.isLivingEarth && predator.hasLameRings
+                ? -0.24
+                : 0.3;
+            if (d <= pRingR + prey.size + 3.5 && d > predator.size + prey.size + 1.2) {
+              const cosR = Math.cos(rotUndo);
+              const sinR = Math.sin(rotUndo);
+              const relX = tx - px;
+              const relY = ty - py;
+              const lx = relX * cosR - relY * sinR;
+              const ly = relX * sinR + relY * cosR;
+              const ellipR = Math.hypot(lx, ly / pTilt);
+              if (ellipR >= pRingR * 0.72 && ellipR <= pRingR * 1.2) {
+                if (prey.isHyperFast) {
+                  if (!prey.ringScrapeCooldownUntil || now > prey.ringScrapeCooldownUntil) {
+                    prey.ringScrapeCooldownUntil = now + 220;
+                    predator.ringGrazeAngle = Math.atan2(ly / pTilt, lx);
+                    predator.ringGrazeTimerMs = 1500;
+                    playCelestialTierSound('hyper', sfxVolumeRef.current);
+                    for (let sp = 0; sp < 7; sp++) {
+                      const ang = (Math.PI * 2 * sp) / 7 + (Math.random() - 0.5) * 0.35;
+                      sparks.push({
+                        x: tx,
+                        y: ty,
+                        vx: Math.cos(ang) * (Math.random() * 2.0 + 0.6),
+                        vy: Math.sin(ang) * (Math.random() * 2.0 + 0.6),
+                        alpha: 0.9,
+                        size: 1.25,
+                        color: sp % 2 === 0 ? '#00f2fe' : predator.hasMoonRing ? '#ec4899' : '#bae6fd',
+                      });
+                    }
+                  }
+                  continue;
+                }
+                if (!predator.ringDust) predator.ringDust = [];
+                spawnRingDustFromComet(
+                  predator.ringDust,
+                  Math.atan2(ly / pTilt, lx),
+                  prey.color || '#00f2fe',
+                  predator.hasMoonRing ? '#ec4899' : '#bae6fd'
+                );
+                for (let sp = 0; sp < 4; sp++) {
+                  const ang = Math.random() * Math.PI * 2;
+                  sparks.push({
+                    x: tx,
+                    y: ty,
+                    vx: Math.cos(ang) * (Math.random() * 1.2 + 0.4),
+                    vy: Math.sin(ang) * (Math.random() * 1.2 + 0.4),
+                    alpha: 0.85,
+                    size: 1.1,
+                    color: sp % 2 === 0 ? '#e0f2fe' : prey.color || '#38bdf8',
+                  });
+                }
+                const prevLen = comets.length;
+                recycleOrRemoveComet(k, comets, initialCometCount, maxDimension);
+                if (comets.length < prevLen && k < j) j--;
+                continue;
+              }
+            }
+          }
+
           const collisionDist = predator.size + prey.size + 4.5;
           if (d > collisionDist) continue;
+          if (predator.isHeld || prey.isHeld) continue;
+
+          // 0. HYPER-FAST COMET vs. HYPER-FAST COMET -> Forms a small cold Ice Planet!
+          if (predator.isHyperFast && !predator.specialType && prey.isHyperFast && !prey.specialType) {
+            const collideX = (px + tx) * 0.5;
+            const collideY = (py + ty) * 0.5;
+            const iRx = (collideX - dynamicCenterX) / 1.2;
+            const iRy = (collideY - dynamicCenterY) / 0.7;
+
+            predator.isHyperFast = false;
+            predator.hyperX = undefined;
+            predator.hyperY = undefined;
+            predator.hyperVx = (((predator.hyperVx || 0) + (prey.hyperVx || 0)) * 0.24);
+            predator.hyperVy = (((predator.hyperVy || 0) + (prey.hyperVy || 0)) * 0.24);
+            predator.hyperHistory = undefined;
+            predator.specialType = 'ice_planet';
+            predator.isPermanent = true;
+            predator.size = 7.4;
+            predator.originalSize = 7.4;
+            predator.mass = 1.4;
+            predator.color = '#bae6fd';
+            predator.pulseAnim = 1.0;
+            predator.radius = Math.max(TIDAL_DISRUPTION_R + 14, Math.hypot(iRx, iRy));
+            predator.originalRadius = predator.radius;
+            predator.angle = Math.atan2(iRy, iRx) - vortexRotation;
+            predator.speed = 0.0024;
+            predator.isFlinging = true;
+            predator.flingPosX = collideX;
+            predator.flingPosY = collideY;
+            predator.flingVx = predator.hyperVx;
+            predator.flingVy = predator.hyperVy;
+            predator.hyperVx = undefined;
+            predator.hyperVy = undefined;
+
+            playCelestialTierSound('hyper', sfxVolumeRef.current);
+            ripples.push(
+              { x: collideX, y: collideY, radius: 6, maxRadius: 112, alpha: 0.96, speed: 4.2, lineWidth: 2.6, color: '#bae6fd' },
+              { x: collideX, y: collideY, radius: 4, maxRadius: 82, alpha: 0.88, speed: 3.4, lineWidth: 2.0, color: '#38bdf8' }
+            );
+            for (let s = 0; s < 18; s++) {
+              const ang = (Math.PI * 2 * s) / 18;
+              sparks.push({
+                x: collideX,
+                y: collideY,
+                vx: Math.cos(ang) * (Math.random() * 2.8 + 1.0),
+                vy: Math.sin(ang) * (Math.random() * 2.8 + 1.0),
+                alpha: 0.95,
+                size: 1.6,
+                color: s % 3 === 0 ? '#ffffff' : s % 3 === 1 ? '#bae6fd' : '#38bdf8',
+              });
+            }
+
+            comets.splice(k, 1);
+            if (k < j) j--;
+            break;
+          }
+
+          // 0b. HYPER-FAST COMET vs. STANDARD COMET -> Vaporizes normal comet in an icy cyan burst!
+          if (predator.isHyperFast && !predator.specialType) {
+            if (prey.specialType || prey.isHyperFast) continue;
+            playCelestialTierSound('hyper', sfxVolumeRef.current);
+            ripples.push({
+              x: tx,
+              y: ty,
+              radius: 3,
+              maxRadius: 48,
+              alpha: 0.92,
+              speed: 4.5,
+              lineWidth: 1.8,
+              color: '#00f2fe',
+            });
+            for (let s = 0; s < 8; s++) {
+              const ang = (Math.PI * 2 * s) / 8 + (Math.random() - 0.5) * 0.3;
+              sparks.push({
+                x: tx,
+                y: ty,
+                vx: Math.cos(ang) * (Math.random() * 2.8 + 1.1),
+                vy: Math.sin(ang) * (Math.random() * 2.8 + 1.1),
+                alpha: 0.95,
+                size: Math.random() * 1.3 + 1.0,
+                color: s % 2 === 0 ? '#e0ffff' : '#00f2fe',
+              });
+            }
+            if (prey.isPermanent || comets.length > initialCometCount) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              prey.radius = maxDimension;
+              prey.originalRadius = maxDimension;
+              prey.angle = Math.random() * Math.PI * 2;
+              prey.size = prey.originalSize;
+              prey.alpha = Math.random() * 0.5 + 0.25;
+              prey.speed = 0.002 + Math.random() * 0.003;
+              prey.perturbX = 0;
+              prey.perturbY = 0;
+              prey.isBreakingApart = false;
+              prey.destructionProgress = 0;
+            }
+            continue;
+          }
 
           // 1. COLLISION OF 2 HAWKING STARS -> Forms a normal black hole!
           if (predator.specialType === 'hawking_star' && prey.specialType === 'hawking_star') {
@@ -3192,6 +4740,7 @@ export default function App() {
               hawk.specialType = 'blackhole';
               hawk.hasYellowDisk = (hawk.absorbedSunsCount || 0) >= 5;
               hawk.absorbedSunsForDisk = Math.max(1, (hawk.absorbedSunsCount || 3) - 2);
+              hawk.hasViolentHawkingAura = true;
               hawk.size = 10.5;
               hawk.originalSize = 10.5;
               hawk.mass = 3.6;
@@ -3229,6 +4778,71 @@ export default function App() {
             break;
           }
 
+          // 1c. BLACK HOLE + HAWKING STAR COLLISION -> Absorbs the internal singularity & solar shell!
+          if (
+            (predator.specialType === 'blackhole' && prey.specialType === 'hawking_star') ||
+            (predator.specialType === 'hawking_star' && prey.specialType === 'blackhole')
+          ) {
+            const bhIsPredator = predator.specialType === 'blackhole';
+            const bh = bhIsPredator ? predator : prey;
+            const hawk = bhIsPredator ? prey : predator;
+            const collideX = (px + tx) / 2;
+            const collideY = (py + ty) / 2;
+
+            bh.absorptionCount = (bh.absorptionCount || 1) + 2;
+            bh.absorbedSunsForDisk = (bh.absorbedSunsForDisk || 0) + 1;
+            bh.hasViolentHawkingAura = true;
+            bh.size = Math.min(32, bh.size + hawk.size * 0.42);
+            bh.originalSize = bh.size;
+            bh.mass = (bh.mass || 3.4) + (hawk.mass || 3.2);
+            bh.pulseAnim = 1.0;
+
+            playCelestialTierSound('blackhole', sfxVolumeRef.current);
+            ripples.push(
+              {
+                x: collideX,
+                y: collideY,
+                radius: 12,
+                maxRadius: 210,
+                alpha: 1.0,
+                speed: 5.4,
+                lineWidth: 3.6,
+                color: '#00f2fe',
+              },
+              {
+                x: collideX,
+                y: collideY,
+                radius: 9,
+                maxRadius: 165,
+                alpha: 0.92,
+                speed: 4.4,
+                lineWidth: 2.8,
+                color: '#fbbf24',
+              }
+            );
+
+            for (let s = 0; s < 24; s++) {
+              const ang = (Math.PI * 2 * s) / 24;
+              sparks.push({
+                x: collideX,
+                y: collideY,
+                vx: Math.cos(ang) * (Math.random() * 3.8 + 1.5),
+                vy: Math.sin(ang) * (Math.random() * 3.8 + 1.5),
+                alpha: 1.0,
+                size: 2.1,
+                color: s % 3 === 0 ? '#00f2fe' : s % 3 === 1 ? '#fbbf24' : '#ffffff',
+              });
+            }
+
+            if (bhIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              comets.splice(j, 1);
+            }
+            break;
+          }
+
           // 2. BLACKHOLE + BLACKHOLE COLLISION -> Merge into even bigger blackhole!
           if (predator.specialType === 'blackhole' && prey.specialType === 'blackhole') {
             const predatorCount = predator.absorptionCount || 1;
@@ -3239,6 +4853,7 @@ export default function App() {
             predator.mass = (predator.mass || 3.0) + (prey.mass || 3.0);
             predator.pulseAnim = 1.0;
             if (prey.hasYellowDisk) predator.hasYellowDisk = true;
+            if (prey.hasViolentHawkingAura) predator.hasViolentHawkingAura = true;
             if (prey.absorbedSunsForDisk) {
               predator.absorbedSunsForDisk = (predator.absorbedSunsForDisk || 0) + (prey.absorbedSunsForDisk || 0);
             }
@@ -3293,6 +4908,7 @@ export default function App() {
             if (predator.absorbedSunsCount >= 5 && timeSinceFirstSun <= 120000) {
               predator.specialType = 'blackhole';
               predator.hasYellowDisk = true;
+              predator.hasRings = false;
               predator.size = 11.2;
               predator.originalSize = 11.2;
               predator.mass = 3.6;
@@ -3326,10 +4942,11 @@ export default function App() {
               if (k < j) j--;
               break;
             }
-            // Check if 3-4 Suns eaten -> Forms Hawking Star!
+            // Check if 3-4 Suns eaten -> Forms Hawking Star (sheds any stellar rings)!
             else if (predator.absorbedSunsCount >= 3) {
               predator.specialType = 'hawking_star';
               predator.hawkingProgress = 0;
+              predator.hasRings = false;
               predator.size = 14;
               predator.originalSize = 14;
               predator.mass = 3.2;
@@ -3363,7 +4980,7 @@ export default function App() {
               if (k < j) j--;
               break;
             } else {
-              // Standard Sun + Sun Supernova!
+              // Standard Sun + Sun Supernova (inherits rings if either Sun carried them!)
               playCelestialTierSound('supernova', sfxVolumeRef.current);
 
               ripples.push({
@@ -3403,8 +5020,15 @@ export default function App() {
               centralAuraScaleBonus += 2.8;
               centralAuraShakeBonus += 2.0;
 
+              if (prey.hasRings) {
+                predator.hasRings = true;
+                predator.ringTilt = predator.ringTilt || prey.ringTilt || 0.42;
+              }
               predator.size = Math.min(20, predator.size * 1.3);
               predator.originalSize = predator.size;
+              if (predator.hasRings) {
+                predator.ringRadius = Math.max(predator.ringRadius || 26, predator.size * 2.0);
+              }
               predator.mass = (predator.mass || 2.2) * 1.6;
               predator.pulseAnim = 1.0;
 
@@ -3414,12 +5038,439 @@ export default function App() {
             }
           }
 
-          // 4. EARTH + EARTH COLLISION -> RED PLANET + RETRO SPACESHIP ESCAPING ENTIRE PAGE!
-          if (predator.specialType === 'earth' && prey.specialType === 'earth') {
+          // 3b. GAS GIANT + GAS GIANT COLLISION:
+          // - If BOTH have moons -> merges into a bigger, cooler-looking Super Gas Giant with NO rings and 2 moons (can soak in Nebula for rings)
+          // - Otherwise -> fuses into a blazing Sun (flinging any moons outward)
+          if (predator.specialType === 'gas_giant' && prey.specialType === 'gas_giant') {
+            const fuseX = (px + tx) / 2;
+            const fuseY = (py + ty) / 2;
+            const predHasMoons = Boolean(predator.moons && predator.moons.length > 0);
+            const preyHasMoons = Boolean(prey.moons && prey.moons.length > 0);
+
+            if (predHasMoons && preyHasMoons) {
+              const combinedMoons = [...(predator.moons || []), ...(prey.moons || [])];
+              const m0 = combinedMoons[0];
+              const m1 = combinedMoons[1] || combinedMoons[0];
+              const nextSize = Math.min(24, Math.max(predator.size, prey.size) + 4.2);
+
+              predator.specialType = 'gas_giant';
+              predator.isSuperGasGiant = true;
+              predator.hasNoRings = true;
+              predator.nebulaHoverTimer = 0;
+              predator.size = nextSize;
+              predator.originalSize = nextSize;
+              predator.mass = (predator.mass || 3.6) + (prey.mass || 3.6);
+              predator.ringRadius = Math.max(32, nextSize * 1.95);
+              predator.ringTilt = 0.42;
+              predator.speed = Math.sign(predator.speed || 1) * 0.00145;
+              predator.color = '#38bdf8';
+              predator.pulseAnim = 1.0;
+              predator.moons = [
+                {
+                  angle: m0.angle,
+                  speed: 0.02,
+                  distRatio: 1.24,
+                  size: Math.max(3.0, m0.size),
+                  hasRing: m0.hasRing,
+                  isHotRed: m0.isHotRed,
+                  hasWater: m0.hasWater,
+                  ringDust: m0.ringDust,
+                  moonId: m0.moonId || nextCelestialId++,
+                },
+                {
+                  angle: m0.angle + Math.PI,
+                  speed: -0.025,
+                  distRatio: 1.46,
+                  size: Math.max(2.9, m1.size),
+                  hasRing: m1.hasRing,
+                  isHotRed: m1.isHotRed,
+                  hasWater: m1.hasWater,
+                  ringDust: m1.ringDust,
+                  moonId: m1.moonId || nextCelestialId++,
+                },
+              ];
+
+              playCelestialTierSound('gasgiant', sfxVolumeRef.current);
+              ripples.push(
+                {
+                  x: fuseX,
+                  y: fuseY,
+                  radius: 14,
+                  maxRadius: 215,
+                  alpha: 1.0,
+                  speed: 5.4,
+                  lineWidth: 3.6,
+                  color: '#38bdf8',
+                },
+                {
+                  x: fuseX,
+                  y: fuseY,
+                  radius: 10,
+                  maxRadius: 170,
+                  alpha: 0.92,
+                  speed: 4.4,
+                  lineWidth: 2.8,
+                  color: '#818cf8',
+                }
+              );
+              for (let s = 0; s < 26; s++) {
+                const ang = (Math.PI * 2 * s) / 26;
+                sparks.push({
+                  x: fuseX,
+                  y: fuseY,
+                  vx: Math.cos(ang) * (Math.random() * 3.8 + 1.4),
+                  vy: Math.sin(ang) * (Math.random() * 3.8 + 1.4),
+                  alpha: 0.96,
+                  size: Math.random() * 2.0 + 1.1,
+                  color: s % 3 === 0 ? '#38bdf8' : s % 3 === 1 ? '#e0f2fe' : '#818cf8',
+                });
+              }
+
+              comets.splice(k, 1);
+              if (k < j) j--;
+              break;
+            }
+
+            const ejectMoons = (host: Comet, hostX: number, hostY: number) => {
+              if (!host.moons || host.moons.length === 0) return;
+              for (let m = 0; m < host.moons.length; m++) {
+                const mn = host.moons[m];
+                const mPos = getGasGiantMoonPos(host, hostX, hostY, mn);
+                const ejectAng = Math.atan2(mPos.y - fuseY, mPos.x - fuseX) + (Math.random() - 0.5) * 0.4;
+                const ejectSpd = 3.2 + Math.random() * 1.4;
+                const mRx = (mPos.x - dynamicCenterX) / 1.2;
+                const mRy = (mPos.y - dynamicCenterY) / 0.7;
+                comets.push({
+                  angle: Math.atan2(mRy, mRx) - vortexRotation,
+                  radius: Math.max(12, Math.hypot(mRx, mRy)),
+                  originalRadius: Math.max(12, Math.hypot(mRx, mRy)),
+                  speed: host.speed || 0.0016,
+                  size: mn.size,
+                  alpha: 1.0,
+                  originalSize: mn.size,
+                  perturbX: 0,
+                  perturbY: 0,
+                  isBreakingApart: false,
+                  destructionProgress: 0,
+                  color: '#fff1f2',
+                  isPermanent: true,
+                  specialType: 'earth',
+                  isRedWhiteMoon: true,
+                  isWaterMoon: mn.hasWater,
+                  hasMoonRing: mn.hasRing,
+                  isHotRedMoon: mn.isHotRed,
+                  ringDust: mn.ringDust,
+                  mass: 1.4,
+                  isFlinging: true,
+                  flingPosX: mPos.x,
+                  flingPosY: mPos.y,
+                  flingVx: Math.cos(ejectAng) * ejectSpd,
+                  flingVy: Math.sin(ejectAng) * ejectSpd,
+                });
+              }
+              host.moons = undefined;
+            };
+            ejectMoons(predator, px, py);
+            ejectMoons(prey, tx, ty);
+
+            predator.specialType = 'sun';
+            predator.isSuperGasGiant = false;
+            predator.hasNoRings = false;
+            predator.hasRings = false;
+            predator.size = 13;
+            predator.originalSize = 13;
+            predator.mass = 2.8;
+            predator.color = '#fbbf24';
+            predator.pulseAnim = 1.0;
+
+            playCelestialTierSound('sun', sfxVolumeRef.current);
+
+            ripples.push({
+              x: fuseX,
+              y: fuseY,
+              radius: 14,
+              maxRadius: 210,
+              alpha: 1.0,
+              speed: 5.8,
+              lineWidth: 3.8,
+              color: '#ec4899',
+            });
+            ripples.push({
+              x: fuseX,
+              y: fuseY,
+              radius: 10,
+              maxRadius: 175,
+              alpha: 0.95,
+              speed: 4.8,
+              lineWidth: 3.0,
+              color: '#fbbf24',
+            });
+
+            for (let s = 0; s < 28; s++) {
+              const ang = (Math.PI * 2 * s) / 28;
+              sparks.push({
+                x: fuseX,
+                y: fuseY,
+                vx: Math.cos(ang) * (Math.random() * 4.2 + 1.8),
+                vy: Math.sin(ang) * (Math.random() * 4.2 + 1.8),
+                alpha: 1.0,
+                size: Math.random() * 2.2 + 1.2,
+                color: s % 2 === 0 ? '#ec4899' : '#fbbf24',
+              });
+            }
+
+            comets.splice(k, 1);
+            if (k < j) j--;
+            break;
+          }
+
+          // 3c. GAS GIANT + SUN COLLISION -> Creates a slightly larger Sun with Rings (flings any Gas Giant moons outward)!
+          if (
+            (predator.specialType === 'gas_giant' && prey.specialType === 'sun') ||
+            (predator.specialType === 'sun' && prey.specialType === 'gas_giant')
+          ) {
+            const sunIsPredator = predator.specialType === 'sun';
+            const sunBody = sunIsPredator ? predator : prey;
+            const gasBody = sunIsPredator ? prey : predator;
+            const gasX = sunIsPredator ? tx : px;
+            const gasY = sunIsPredator ? ty : py;
             const collideX = (px + tx) / 2;
             const collideY = (py + ty) / 2;
 
+            if (gasBody.moons && gasBody.moons.length > 0) {
+              for (let m = 0; m < gasBody.moons.length; m++) {
+                const mn = gasBody.moons[m];
+                const mPos = getGasGiantMoonPos(gasBody, gasX, gasY, mn);
+                const ejectAng = Math.atan2(mPos.y - collideY, mPos.x - collideX) + (Math.random() - 0.5) * 0.4;
+                const ejectSpd = 3.0 + Math.random() * 1.4;
+                const mRx = (mPos.x - dynamicCenterX) / 1.2;
+                const mRy = (mPos.y - dynamicCenterY) / 0.7;
+                comets.push({
+                  angle: Math.atan2(mRy, mRx) - vortexRotation,
+                  radius: Math.max(12, Math.hypot(mRx, mRy)),
+                  originalRadius: Math.max(12, Math.hypot(mRx, mRy)),
+                  speed: gasBody.speed || 0.0016,
+                  size: mn.size,
+                  alpha: 1.0,
+                  originalSize: mn.size,
+                  perturbX: 0,
+                  perturbY: 0,
+                  isBreakingApart: false,
+                  destructionProgress: 0,
+                  color: '#fff1f2',
+                  isPermanent: true,
+                  specialType: 'earth',
+                  isRedWhiteMoon: true,
+                  isWaterMoon: mn.hasWater,
+                  hasMoonRing: mn.hasRing,
+                  isHotRedMoon: mn.isHotRed,
+                  ringDust: mn.ringDust,
+                  mass: 1.4,
+                  isFlinging: true,
+                  flingPosX: mPos.x,
+                  flingPosY: mPos.y,
+                  flingVx: Math.cos(ejectAng) * ejectSpd,
+                  flingVy: Math.sin(ejectAng) * ejectSpd,
+                });
+              }
+              gasBody.moons = undefined;
+            }
+
+            const nextSize = Math.min(20, Math.max(sunBody.size * 1.15, 13.5));
+            sunBody.specialType = 'sun';
+            sunBody.hasRings = true;
+            sunBody.size = nextSize;
+            sunBody.originalSize = nextSize;
+            sunBody.mass = Math.max(sunBody.mass || 2.2, 2.6) + 1.0;
+            sunBody.ringRadius = Math.max(nextSize * 2.0, 26);
+            sunBody.ringTilt = gasBody.ringTilt || 0.42;
+            sunBody.ringAngle = gasBody.ringAngle || sunBody.ringAngle || 0;
+            sunBody.pulseAnim = 1.0;
+
+            playCelestialTierSound('sun', sfxVolumeRef.current);
+
+            ripples.push({
+              x: collideX,
+              y: collideY,
+              radius: 12,
+              maxRadius: 175,
+              alpha: 0.98,
+              speed: 5.0,
+              lineWidth: 3.4,
+              color: '#fbbf24',
+            });
+            ripples.push({
+              x: collideX,
+              y: collideY,
+              radius: 8,
+              maxRadius: 145,
+              alpha: 0.85,
+              speed: 4.2,
+              lineWidth: 2.5,
+              color: '#ec4899',
+            });
+
+            for (let s = 0; s < 22; s++) {
+              const ang = (Math.PI * 2 * s) / 22;
+              sparks.push({
+                x: collideX,
+                y: collideY,
+                vx: Math.cos(ang) * (Math.random() * 3.8 + 1.4),
+                vy: Math.sin(ang) * (Math.random() * 3.8 + 1.4),
+                alpha: 0.95,
+                size: 2.0,
+                color: s % 3 === 0 ? '#ec4899' : s % 3 === 1 ? '#fbbf24' : '#ffffff',
+              });
+            }
+
+            if (sunIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              comets.splice(j, 1);
+            }
+            break;
+          }
+
+          // 4. EARTH + EARTH COLLISION -> RED PLANET + RETRO SPACESHIP (or Living Earth shield / massive nuke failsafe!)
+          if (predator.specialType === 'earth' && prey.specialType === 'earth') {
+            if (predator.isLivingEarth && prey.isLivingEarth) {
+              // Hard safety fallback: separate both Living Earths with shields so they never collapse into a Red Planet
+              predator.shieldTimerMs = 1200;
+              prey.shieldTimerMs = 1200;
+              const safeD = d || 1;
+              const nx = (px - tx) / safeD;
+              const ny = (py - ty) / safeD;
+              if (predator.isFlinging && predator.flingPosX !== undefined && predator.flingPosY !== undefined) {
+                predator.flingPosX += nx * 16;
+                predator.flingPosY += ny * 16;
+                predator.flingVx = (predator.flingVx || 0) + nx * 2.4;
+                predator.flingVy = (predator.flingVy || 0) + ny * 2.4;
+              } else {
+                predator.perturbX += nx * 18;
+                predator.perturbY += ny * 18;
+                predator.radius += 12;
+              }
+              if (prey.isFlinging && prey.flingPosX !== undefined && prey.flingPosY !== undefined) {
+                prey.flingPosX -= nx * 16;
+                prey.flingPosY -= ny * 16;
+                prey.flingVx = (prey.flingVx || 0) - nx * 2.4;
+                prey.flingVy = (prey.flingVy || 0) - ny * 2.4;
+              } else {
+                prey.perturbX -= nx * 18;
+                prey.perturbY -= ny * 18;
+                prey.radius = Math.max(TIDAL_DISRUPTION_R + 12, prey.radius - 12);
+              }
+              continue;
+            }
+
+            if (Boolean(predator.isLivingEarth) !== Boolean(prey.isLivingEarth)) {
+              const livingIsPred = Boolean(predator.isLivingEarth);
+              const regularEarth = livingIsPred ? prey : predator;
+              const isDetachedMoon = Boolean(regularEarth.isRedWhiteMoon);
+              const isHotMoon = Boolean(regularEarth.isHotRedMoon);
+              const isWaterMoon = Boolean(regularEarth.isWaterMoon);
+              const bx = livingIsPred ? tx : px;
+              const by = livingIsPred ? ty : py;
+
+              playCelestialTierSound('supernova', sfxVolumeRef.current);
+              ripples.push(
+                { x: bx, y: by, radius: 5, maxRadius: 135, alpha: 1.0, speed: 7.8, lineWidth: 4.4, color: '#ffffff' },
+                { x: bx, y: by, radius: 7, maxRadius: 215, alpha: 0.96, speed: 6.2, lineWidth: 3.8, color: '#fbbf24' },
+                { x: bx, y: by, radius: 9, maxRadius: 270, alpha: 0.9, speed: 5.0, lineWidth: 3.0, color: '#ef4444' },
+                {
+                  x: bx,
+                  y: by,
+                  radius: 6,
+                  maxRadius: 165,
+                  alpha: 0.9,
+                  speed: 5.5,
+                  lineWidth: 2.4,
+                  color: isHotMoon ? '#dc2626' : isWaterMoon ? '#38bdf8' : isDetachedMoon ? '#f8fafc' : '#38bdf8',
+                }
+              );
+              const mColors = isHotMoon
+                ? ['#ffffff', '#fef08a', '#fbbf24', '#f97316', '#ef4444', '#dc2626']
+                : isWaterMoon
+                  ? ['#e0f2fe', '#bae6fd', '#7dd3fc', '#38bdf8', '#0ea5e9', '#ffffff']
+                  : isDetachedMoon
+                    ? ['#ffffff', '#f8fafc', '#f1f5f9', '#fef08a', '#fbbf24', '#ef4444']
+                    : ['#ffffff', '#fef08a', '#fbbf24', '#f97316', '#ef4444', '#38bdf8'];
+              for (let sp = 0; sp < 44; sp++) {
+                const ang = (Math.PI * 2 * sp) / 44 + (Math.random() - 0.5) * 0.25;
+                const spd = 2.4 + Math.random() * 6.4;
+                sparks.push({
+                  x: bx,
+                  y: by,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  alpha: 1.0,
+                  size: Math.random() * 2.6 + 1.3,
+                  color: mColors[sp % mColors.length],
+                });
+              }
+              for (let db = 0; db < 14; db++) {
+                const ang = (Math.PI * 2 * db) / 14 + (Math.random() - 0.5) * 0.35;
+                const spd = 2.0 + Math.random() * 4.5;
+                breakupDebris.push({
+                  x: bx,
+                  y: by,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  alpha: 0.95,
+                  size: Math.random() * 2.2 + 1.2,
+                  color: isHotMoon
+                    ? db % 3 === 0
+                      ? '#dc2626'
+                      : db % 3 === 1
+                        ? '#ef4444'
+                        : '#f97316'
+                    : isWaterMoon
+                      ? db % 3 === 0
+                        ? '#38bdf8'
+                        : db % 3 === 1
+                          ? '#7dd3fc'
+                          : '#bae6fd'
+                      : isDetachedMoon
+                        ? db % 2 === 0
+                          ? '#ffffff'
+                          : '#f1f5f9'
+                        : db % 2 === 0
+                          ? '#38bdf8'
+                          : '#22c55e',
+                });
+              }
+
+              const targetNukeIdx = spaceNukes.findIndex((n) => n.targetComet === regularEarth);
+              if (targetNukeIdx !== -1) spaceNukes.splice(targetNukeIdx, 1);
+
+              if (livingIsPred) {
+                comets.splice(k, 1);
+                if (k < j) j--;
+                continue;
+              } else {
+                comets.splice(j, 1);
+                break;
+              }
+            }
+
+            const collideX = (px + tx) / 2;
+            const collideY = (py + ty) / 2;
+            const hadHotMoon = Boolean(predator.isHotRedMoon || prey.isHotRedMoon);
+
             predator.specialType = 'red_planet';
+            predator.isLivingEarth = false;
+            predator.isRedWhiteMoon = false;
+            predator.hasSlimRing = false;
+            predator.slimRingRemainingMs = 0;
+            predator.hasLameRings = false;
+            predator.hasMoonRing = false;
+            predator.isHotRedMoon = false;
+            predator.frostLevel = 0;
+            predator.frostDust = undefined;
+            predator.isTidalTearing = false;
+            predator.tidalTearProgress = 0;
+            predator.nebulaHoverTimer = 0;
             predator.size = 10;
             predator.originalSize = 10;
             predator.mass = 2.4;
@@ -3449,26 +5500,197 @@ export default function App() {
                 vy: Math.sin(ang) * (Math.random() * 3.0 + 1.0),
                 alpha: 0.95,
                 size: 1.8,
-                color: '#ef4444',
+                color: hadHotMoon ? (s % 2 === 0 ? '#dc2626' : '#f97316') : '#ef4444',
               });
             }
+            if (hadHotMoon) {
+              for (let db = 0; db < 10; db++) {
+                const ang = (Math.PI * 2 * db) / 10 + (Math.random() - 0.5) * 0.3;
+                breakupDebris.push({
+                  x: collideX,
+                  y: collideY,
+                  vx: Math.cos(ang) * (1.8 + Math.random() * 3.4),
+                  vy: Math.sin(ang) * (1.8 + Math.random() * 3.4),
+                  alpha: 0.96,
+                  size: Math.random() * 2.0 + 1.2,
+                  color: db % 3 === 0 ? '#dc2626' : db % 3 === 1 ? '#ef4444' : '#f97316',
+                });
+              }
+            }
 
-            // Launch tiny retro spaceship escaping off the entire page!
+            // Launch tiny retro spaceship escaping cleanly outside the newly formed Red Planet!
             const escapeAngle = Math.atan2(collideY - height * 0.5, collideX - width * 0.5) + (Math.random() - 0.5) * 0.5;
             const shipSpeed = 5.2 + Math.random() * 1.5;
+            const launchOffset = predator.size + 9.0;
             spaceships.push({
-              x: collideX,
-              y: collideY,
+              x: px + Math.cos(escapeAngle) * launchOffset,
+              y: py + Math.sin(escapeAngle) * launchOffset,
               vx: Math.cos(escapeAngle) * shipSpeed,
               vy: Math.sin(escapeAngle) * shipSpeed,
               angle: escapeAngle,
               alpha: 1.0,
               exhaust: [],
+              ageMs: 0,
             });
             playCelestialTierSound('spaceship', sfxVolumeRef.current);
 
             comets.splice(k, 1);
             if (k < j) j--;
+            break;
+          }
+
+          // 4b. EARTH + RED PLANET COLLISION -> TERRAFORMING RED PLANET (+ larger/longer & dual colonizer ships if a 2nd Earth hits mid-terraform!)
+          // If the Earth is a Large Living Earth, its shields deflect the Red Planet away cleanly so Living Earth stays intact!
+          if (
+            (predator.specialType === 'earth' && prey.specialType === 'red_planet') ||
+            (predator.specialType === 'red_planet' && prey.specialType === 'earth')
+          ) {
+            const redIsPredator = predator.specialType === 'red_planet';
+            const redBody = redIsPredator ? predator : prey;
+            const earthBody = redIsPredator ? prey : predator;
+
+            if (earthBody.isLivingEarth) {
+              earthBody.shieldTimerMs = 950;
+              redBody.passThroughUntil = now + 700;
+              const safeD = d || 1;
+              const nx = ((redIsPredator ? px - tx : tx - px)) / safeD;
+              const ny = ((redIsPredator ? py - ty : ty - py)) / safeD;
+              if (redBody.isFlinging && redBody.flingPosX !== undefined && redBody.flingPosY !== undefined) {
+                redBody.flingPosX += nx * 16;
+                redBody.flingPosY += ny * 16;
+                redBody.flingVx = (redBody.flingVx || 0) + nx * 3.0;
+                redBody.flingVy = (redBody.flingVy || 0) + ny * 3.0;
+              } else {
+                redBody.perturbX += nx * 22;
+                redBody.perturbY += ny * 22;
+                redBody.radius = Math.max(TIDAL_DISRUPTION_R + 14, redBody.radius + 14);
+                redBody.speed = -redBody.speed;
+              }
+              continue;
+            }
+
+            const collideX = (px + tx) / 2;
+            const collideY = (py + ty) / 2;
+            const wasMidTerraform = Boolean(redBody.terraformingStage);
+
+            if (!redBody.bodyId) {
+              redBody.bodyId = nextCelestialId++;
+            }
+            redBody.specialType = 'red_planet';
+            redBody.isLivingEarth = false;
+            redBody.isRedWhiteMoon = false;
+            redBody.hasMoonRing = false;
+            redBody.isHotRedMoon = false;
+            redBody.isTidalTearing = false;
+            redBody.tidalTearProgress = 0;
+            redBody.speed = Math.sign(redBody.speed || 1) * 0.002;
+            redBody.color = '#ef4444';
+            redBody.pulseAnim = 1.0;
+
+            if (wasMidTerraform) {
+              // 2nd Earth boosts size, stretches terraforming duration, and BOTH planets launch colonizer ships!
+              redBody.size = Math.min(16.8, Math.max(redBody.size, 11.8) + 1.5);
+              redBody.originalSize = redBody.size;
+              redBody.mass = (redBody.mass || 2.8) + 0.85;
+              redBody.terraformStageScale = Math.min(2.6, (redBody.terraformStageScale || 1.0) + 0.5);
+              redBody.terraformFinalEarthSize = Math.min(
+                17.2,
+                Math.max(redBody.terraformFinalEarthSize || 12.2, redBody.size + 0.7)
+              );
+            } else {
+              redBody.size = Math.max(redBody.size, 11.8);
+              redBody.originalSize = redBody.size;
+              redBody.mass = Math.max(redBody.mass || 2.4, 2.8);
+              redBody.terraformingStage = 'blue_shift';
+              redBody.terraformBlueProgress = 0;
+              redBody.terraformGreenProgress = 0;
+              redBody.terraformStageScale = 1.0;
+              redBody.terraformFinalEarthSize = Math.max(12.2, redBody.size + 0.4);
+            }
+
+            playCelestialTierSound('redplanet', sfxVolumeRef.current);
+
+            ripples.push({
+              x: collideX,
+              y: collideY,
+              radius: 10,
+              maxRadius: wasMidTerraform ? 180 : 150,
+              alpha: 0.95,
+              speed: 4.2,
+              lineWidth: 3.0,
+              color: '#38bdf8',
+            });
+            ripples.push({
+              x: collideX,
+              y: collideY,
+              radius: 8,
+              maxRadius: wasMidTerraform ? 145 : 120,
+              alpha: 0.9,
+              speed: 3.6,
+              lineWidth: 2.4,
+              color: '#ef4444',
+            });
+
+            for (let s = 0; s < 18; s++) {
+              const ang = (Math.PI * 2 * s) / 18;
+              sparks.push({
+                x: collideX,
+                y: collideY,
+                vx: Math.cos(ang) * (Math.random() * 3.0 + 1.1),
+                vy: Math.sin(ang) * (Math.random() * 3.0 + 1.1),
+                alpha: 0.95,
+                size: 1.8,
+                color: s % 2 === 0 ? '#38bdf8' : '#ef4444',
+              });
+            }
+
+            // Launch terraforming colonizer ship(s) cleanly outside the planet(s)
+            const redAnchorX = redIsPredator ? px : tx;
+            const redAnchorY = redIsPredator ? py : ty;
+            const earthAnchorX = redIsPredator ? tx : px;
+            const earthAnchorY = redIsPredator ? ty : py;
+            const escapeAngle = Math.atan2(collideY - dynamicCenterY, collideX - dynamicCenterX) + (Math.random() - 0.5) * 0.45;
+            const shipSpeed = 5.4 + Math.random() * 1.4;
+            const launchOffset = redBody.size + 9.0;
+
+            spaceships.push({
+              x: redAnchorX + Math.cos(escapeAngle) * launchOffset,
+              y: redAnchorY + Math.sin(escapeAngle) * launchOffset,
+              vx: Math.cos(escapeAngle) * shipSpeed,
+              vy: Math.sin(escapeAngle) * shipSpeed,
+              angle: escapeAngle,
+              alpha: 1.0,
+              exhaust: [],
+              isTerraformShip: true,
+              targetPlanetId: redBody.bodyId,
+              isReturning: false,
+              ageMs: 0,
+            });
+
+            if (wasMidTerraform) {
+              const secondAngle = escapeAngle + (Math.random() > 0.5 ? 0.65 : -0.65);
+              spaceships.push({
+                x: earthAnchorX + Math.cos(secondAngle) * launchOffset,
+                y: earthAnchorY + Math.sin(secondAngle) * launchOffset,
+                vx: Math.cos(secondAngle) * shipSpeed,
+                vy: Math.sin(secondAngle) * shipSpeed,
+                angle: secondAngle,
+                alpha: 1.0,
+                exhaust: [],
+                isTerraformShip: true,
+                targetPlanetId: redBody.bodyId,
+                isReturning: false,
+                ageMs: 0,
+              });
+            }
+            playCelestialTierSound('spaceship', sfxVolumeRef.current);
+
+            if (redIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              comets.splice(j, 1);
+            }
             break;
           }
 
@@ -3519,49 +5741,657 @@ export default function App() {
             break;
           }
 
+          // 5b. GAS GIANT + RED PLANET COLLISION -> Gas Giant with Rings AND a Reddish-White Moon!
+          if (
+            (predator.specialType === 'gas_giant' && prey.specialType === 'red_planet') ||
+            (predator.specialType === 'red_planet' && prey.specialType === 'gas_giant')
+          ) {
+            const gasIsPredator = predator.specialType === 'gas_giant';
+            const gasBody = gasIsPredator ? predator : prey;
+            const collideX = (px + tx) / 2;
+            const collideY = (py + ty) / 2;
+
+            const nextSize = Math.min(24, Math.max(gasBody.size * 1.1, 14.8));
+            gasBody.specialType = 'gas_giant';
+            gasBody.hasNoRings = false;
+            gasBody.size = nextSize;
+            gasBody.originalSize = nextSize;
+            gasBody.mass = (gasBody.mass || 3.6) + 1.2;
+            gasBody.ringRadius = Math.max(gasBody.ringRadius || 27, nextSize * 2.0);
+            gasBody.ringTilt = gasBody.ringTilt || 0.42;
+            gasBody.pulseAnim = 1.0;
+
+            if (!gasBody.moons) gasBody.moons = [];
+            if (gasBody.moons.length < 3) {
+              const moonCount = gasBody.moons.length;
+              gasBody.moons.push({
+                angle: Math.atan2(ty - py, tx - px),
+                speed: (moonCount % 2 === 0 ? 1 : -1) * (0.022 + moonCount * 0.006),
+                distRatio: 1.24 + moonCount * 0.2,
+                size: 2.8 + (moonCount === 0 ? 0.5 : 0),
+                moonId: nextCelestialId++,
+              });
+            }
+
+            playCelestialTierSound('gasgiant', sfxVolumeRef.current);
+            ripples.push(
+              {
+                x: collideX,
+                y: collideY,
+                radius: 12,
+                maxRadius: 175,
+                alpha: 0.96,
+                speed: 4.8,
+                lineWidth: 3.2,
+                color: '#ec4899',
+              },
+              {
+                x: collideX,
+                y: collideY,
+                radius: 9,
+                maxRadius: 140,
+                alpha: 0.9,
+                speed: 4.0,
+                lineWidth: 2.4,
+                color: '#fecdd3',
+              }
+            );
+
+            for (let s = 0; s < 20; s++) {
+              const ang = (Math.PI * 2 * s) / 20;
+              sparks.push({
+                x: collideX,
+                y: collideY,
+                vx: Math.cos(ang) * (Math.random() * 3.4 + 1.2),
+                vy: Math.sin(ang) * (Math.random() * 3.4 + 1.2),
+                alpha: 0.95,
+                size: 1.9,
+                color: s % 3 === 0 ? '#fecdd3' : s % 3 === 1 ? '#f87171' : '#ec4899',
+              });
+            }
+
+            if (gasIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              comets.splice(j, 1);
+            }
+            break;
+          }
+
+          // 5c. ICE PLANET + RED PLANET COLLISION:
+          // - If Red Planet is mid-terraform -> becomes a bluer terraformed Red Planet!
+          // - Otherwise -> begins cooling back into a normal Earth!
+          if (
+            (predator.specialType === 'ice_planet' && prey.specialType === 'red_planet') ||
+            (predator.specialType === 'red_planet' && prey.specialType === 'ice_planet')
+          ) {
+            const redIsPredator = predator.specialType === 'red_planet';
+            const redBody = redIsPredator ? predator : prey;
+            const collideX = (px + tx) * 0.5;
+            const collideY = (py + ty) * 0.5;
+
+            if (redBody.terraformingStage) {
+              redBody.terraformBlueBoost = Math.min(1, (redBody.terraformBlueBoost || 0) + 0.52);
+              if (redBody.terraformingStage === 'blue_shift') {
+                redBody.terraformBlueProgress = Math.min(1, (redBody.terraformBlueProgress || 0) + 0.25);
+                if (redBody.terraformBlueProgress >= 1) {
+                  redBody.terraformingStage = 'awaiting_ship';
+                }
+              }
+              redBody.isCoolingToEarth = false;
+              redBody.pulseAnim = 1.0;
+
+              playCelestialTierSound('dock', sfxVolumeRef.current);
+              ripples.push(
+                { x: collideX, y: collideY, radius: 6, maxRadius: 132, alpha: 0.96, speed: 4.0, lineWidth: 2.8, color: '#0284c7' },
+                { x: collideX, y: collideY, radius: 8, maxRadius: 102, alpha: 0.9, speed: 3.4, lineWidth: 2.0, color: '#38bdf8' }
+              );
+              for (let sp = 0; sp < 18; sp++) {
+                const ang = (Math.PI * 2 * sp) / 18;
+                sparks.push({
+                  x: collideX,
+                  y: collideY,
+                  vx: Math.cos(ang) * (Math.random() * 2.8 + 0.9),
+                  vy: Math.sin(ang) * (Math.random() * 2.8 + 0.9),
+                  alpha: 0.94,
+                  size: 1.6,
+                  color: sp % 3 === 0 ? '#0284c7' : sp % 3 === 1 ? '#38bdf8' : '#bae6fd',
+                });
+              }
+            } else {
+              redBody.isCoolingToEarth = true;
+              redBody.coolToEarthProgress = redBody.coolToEarthProgress || 0;
+              redBody.pulseAnim = 1.0;
+
+              playCelestialTierSound('dock', sfxVolumeRef.current);
+              ripples.push(
+                { x: collideX, y: collideY, radius: 6, maxRadius: 118, alpha: 0.94, speed: 3.8, lineWidth: 2.4, color: '#bae6fd' },
+                { x: collideX, y: collideY, radius: 8, maxRadius: 90, alpha: 0.85, speed: 3.2, lineWidth: 1.8, color: '#ffffff' }
+              );
+              for (let sp = 0; sp < 16; sp++) {
+                const ang = (Math.PI * 2 * sp) / 16;
+                sparks.push({
+                  x: collideX,
+                  y: collideY,
+                  vx: Math.cos(ang) * (Math.random() * 2.8 + 0.9),
+                  vy: Math.sin(ang) * (Math.random() * 2.8 + 0.9),
+                  alpha: 0.92,
+                  size: 1.6,
+                  color: sp % 3 === 0 ? '#ffffff' : sp % 3 === 1 ? '#bae6fd' : '#38bdf8',
+                });
+              }
+            }
+
+            if (redIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              comets.splice(j, 1);
+            }
+            break;
+          }
+
+          // 5d. ICE PLANET + ICE PLANET -> Merges into a slightly larger cold Ice Planet
+          if (predator.specialType === 'ice_planet' && prey.specialType === 'ice_planet') {
+            const collideX = (px + tx) * 0.5;
+            const collideY = (py + ty) * 0.5;
+            predator.size = Math.min(9.2, Math.max(predator.size, prey.size) + 1.0);
+            predator.originalSize = predator.size;
+            predator.mass = (predator.mass || 1.4) + 0.4;
+            predator.pulseAnim = 1.0;
+            playCelestialTierSound('hyper', sfxVolumeRef.current);
+            ripples.push({
+              x: collideX,
+              y: collideY,
+              radius: 6,
+              maxRadius: 85,
+              alpha: 0.9,
+              speed: 3.6,
+              lineWidth: 2.0,
+              color: '#bae6fd',
+            });
+            comets.splice(k, 1);
+            if (k < j) j--;
+            break;
+          }
+
+          // 5e. ICE PLANET + DETACHED MOON -> Moon with Water!
+          if (
+            (predator.specialType === 'ice_planet' && prey.specialType === 'earth' && prey.isRedWhiteMoon) ||
+            (prey.specialType === 'ice_planet' && predator.specialType === 'earth' && predator.isRedWhiteMoon)
+          ) {
+            const moonIsPredator = predator.specialType === 'earth';
+            const moonBody = moonIsPredator ? predator : prey;
+            const collideX = (px + tx) * 0.5;
+            const collideY = (py + ty) * 0.5;
+
+            moonBody.isWaterMoon = true;
+            moonBody.isHotRedMoon = false;
+            moonBody.color = '#e0f2fe';
+            moonBody.size = Math.min(6.2, Math.max(moonBody.size, 3.6) + 0.4);
+            moonBody.originalSize = moonBody.size;
+            moonBody.pulseAnim = 1.0;
+
+            playCelestialTierSound('dock', sfxVolumeRef.current);
+            ripples.push(
+              { x: collideX, y: collideY, radius: 5, maxRadius: 88, alpha: 0.94, speed: 3.6, lineWidth: 2.2, color: '#0284c7' },
+              { x: collideX, y: collideY, radius: 4, maxRadius: 64, alpha: 0.88, speed: 3.0, lineWidth: 1.6, color: '#bae6fd' }
+            );
+            for (let sp = 0; sp < 14; sp++) {
+              const ang = (Math.PI * 2 * sp) / 14;
+              sparks.push({
+                x: collideX,
+                y: collideY,
+                vx: Math.cos(ang) * (Math.random() * 2.4 + 0.8),
+                vy: Math.sin(ang) * (Math.random() * 2.4 + 0.8),
+                alpha: 0.94,
+                size: 1.5,
+                color: sp % 3 === 0 ? '#0284c7' : sp % 3 === 1 ? '#38bdf8' : '#ffffff',
+              });
+            }
+
+            if (moonIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+            } else {
+              comets.splice(j, 1);
+            }
+            break;
+          }
+
+          // 5f. ICE PLANET + LIVING EARTH direct contact fallback -> shatters into ice dust that lands on Living Earth
+          if (
+            (predator.specialType === 'ice_planet' && prey.specialType === 'earth' && prey.isLivingEarth) ||
+            (prey.specialType === 'ice_planet' && predator.specialType === 'earth' && predator.isLivingEarth)
+          ) {
+            const livingIsPredator = predator.specialType === 'earth';
+            const livingBody = livingIsPredator ? predator : prey;
+            const iceX = livingIsPredator ? tx : px;
+            const iceY = livingIsPredator ? ty : py;
+            const iceBody = livingIsPredator ? prey : predator;
+
+            const iceNukeIdx = spaceNukes.findIndex((n) => n.nukeMode === 'ice_dust' && n.targetComet === iceBody);
+            if (iceNukeIdx !== -1) spaceNukes.splice(iceNukeIdx, 1);
+
+            playCelestialTierSound('hyper', sfxVolumeRef.current);
+            ripples.push({
+              x: iceX,
+              y: iceY,
+              radius: 5,
+              maxRadius: 76,
+              alpha: 0.92,
+              speed: 3.8,
+              lineWidth: 2.0,
+              color: '#bae6fd',
+            });
+            for (let id = 0; id < 18; id++) {
+              const ang = (Math.PI * 2 * id) / 18 + (Math.random() - 0.5) * 0.3;
+              const spd = 1.6 + Math.random() * 2.4;
+              iceDustParticles.push({
+                x: iceX,
+                y: iceY,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                size: 1.2 + Math.random() * 0.9,
+                alpha: 0.96,
+                color: id % 3 === 0 ? '#ffffff' : id % 3 === 1 ? '#bae6fd' : '#7dd3fc',
+                targetBody: livingBody,
+                ageMs: 0,
+              });
+            }
+
+            if (livingIsPredator) {
+              comets.splice(k, 1);
+              if (k < j) j--;
+              continue;
+            } else {
+              comets.splice(j, 1);
+              break;
+            }
+          }
+
           // 6. STANDARD PREDATOR / PREY ABSORPTION HIERARCHY:
-          // - Blackhole absorbs: comet, hyper, earth, red_planet, gas_giant, sun
-          //   * Absorbing 1-2 Suns gives black hole accretion disk (1 = minor, 2+ = full-on)
-          // - Sun with 4-6 absorbed suns can absorb: Gas Giant!
-          // - Gas Giant absorbs: comet, hyper, earth, red_planet
-          // - Sun absorbs: comet, hyper, earth
-          // - Earth absorbs: comet, hyper
+          // - Blackhole absorbs: comet, hyper, ice_planet, earth (NOT Large Living Earth), red_planet, gas_giant, sun
+          // - Hawking Star absorbs: gas_giant, red_planet, earth (NOT Large Living Earth), ice_planet, comet, hyper
+          // - Gas Giant absorbs: comet, hyper, ice_planet, regular earth (NOT Large Living Earth)
+          // - Sun absorbs: comet, hyper, ice_planet, earth (NOT Large Living Earth), red_planet
+          // - Red Planet absorbs: comet, hyper
+          // - Earth absorbs: ice_planet, comet, hyper
+          // - Ice Planet absorbs: standard comet
+          if (
+            (predator.specialType === 'blackhole' ||
+              predator.specialType === 'hawking_star' ||
+              predator.specialType === 'sun') &&
+            prey.specialType === 'earth' &&
+            prey.isLivingEarth
+          ) {
+            // Emergency planetary propeller escape safeguard so Living Earth is never swallowed
+            const safeD = d || 1;
+            const nx = (tx - px) / safeD;
+            const ny = (ty - py) / safeD;
+            prey.propellerTimerMs = 1500;
+            prey.propellerAngle = Math.atan2(ny, nx);
+            if (prey.isFlinging && prey.flingPosX !== undefined && prey.flingPosY !== undefined) {
+              prey.flingPosX += nx * 18;
+              prey.flingPosY += ny * 18;
+              prey.flingVx = (prey.flingVx || 0) + nx * 3.4;
+              prey.flingVy = (prey.flingVy || 0) + ny * 3.4;
+            } else {
+              prey.perturbX += nx * 24;
+              prey.perturbY += ny * 24;
+              prey.radius = Math.max(TIDAL_DISRUPTION_R + 14, prey.radius + 16);
+            }
+            continue;
+          }
+
           let canAbsorb = false;
           if (predator.specialType === 'blackhole') {
             canAbsorb = true;
-            if (prey.specialType === 'sun' || prey.specialType === 'hawking_star') {
+            if (prey.specialType === 'sun') {
               predator.absorbedSunsForDisk = (predator.absorbedSunsForDisk || 0) + 1;
               playCelestialTierSound('sun', sfxVolumeRef.current);
             }
-          } else if (predator.specialType === 'hawking_star' && (prey.specialType === 'gas_giant' || prey.specialType === 'red_planet' || prey.specialType === 'earth' || !prey.specialType)) {
+          } else if (
+            predator.specialType === 'hawking_star' &&
+            (prey.specialType === 'gas_giant' ||
+              prey.specialType === 'red_planet' ||
+              prey.specialType === 'earth' ||
+              prey.specialType === 'ice_planet' ||
+              !prey.specialType)
+          ) {
             canAbsorb = true;
-          } else if (predator.specialType === 'sun' && (predator.absorbedSunsCount || 0) >= 4 && prey.specialType === 'gas_giant') {
+          } else if (
+            predator.specialType === 'gas_giant' &&
+            ((prey.specialType === 'earth' && !prey.isLivingEarth) || prey.specialType === 'ice_planet' || !prey.specialType)
+          ) {
             canAbsorb = true;
-          } else if (predator.specialType === 'gas_giant' && (prey.specialType === 'red_planet' || prey.specialType === 'earth' || !prey.specialType)) {
+          } else if (
+            predator.specialType === 'sun' &&
+            (prey.specialType === 'red_planet' ||
+              (prey.specialType === 'earth' && !prey.isLivingEarth) ||
+              prey.specialType === 'ice_planet' ||
+              !prey.specialType)
+          ) {
             canAbsorb = true;
-          } else if (predator.specialType === 'sun' && (prey.specialType === 'earth' || !prey.specialType)) {
+          } else if (predator.specialType === 'red_planet' && !prey.specialType) {
             canAbsorb = true;
-          } else if (predator.specialType === 'earth' && !prey.specialType) {
+          } else if (
+            predator.specialType === 'earth' &&
+            (prey.specialType === 'ice_planet' || (!prey.specialType && !(predator.isLivingEarth && prey.isHyperFast)))
+          ) {
+            canAbsorb = true;
+          } else if (predator.specialType === 'ice_planet' && !prey.specialType && !prey.isHyperFast) {
             canAbsorb = true;
           }
 
           if (canAbsorb) {
             predator.pulseAnim = 1.0;
             predator.size = Math.min(predator.size * 1.02, predator.originalSize * 1.5);
+            if (predator.specialType === 'sun' && predator.hasRings) {
+              predator.ringRadius = Math.max(predator.ringRadius || 26, predator.size * 2.0);
+            }
             if (predator.specialType === 'blackhole') {
               predator.absorptionCount = (predator.absorptionCount || 1) + 1;
             }
-            playCelestialTierSound('absorb', sfxVolumeRef.current);
 
-            sparks.push({
-              x: tx,
-              y: ty,
-              vx: (Math.random() - 0.5) * 2.5,
-              vy: (Math.random() - 0.5) * 2.5,
-              alpha: 0.9,
-              size: 1.6,
-              color: prey.color || '#00f2fe',
-            });
+            if (prey.isHyperFast) {
+              // Bright cyan ice-flare collision burst on Hyper-Fast Comet impact!
+              playCelestialTierSound('hyper', sfxVolumeRef.current);
+              ripples.push({
+                x: tx,
+                y: ty,
+                radius: Math.max(5, predator.size * 0.7),
+                maxRadius: 96,
+                alpha: 0.98,
+                speed: 4.8,
+                lineWidth: 2.4,
+                color: '#00f2fe',
+              });
+              for (let s = 0; s < 12; s++) {
+                const ang = (Math.PI * 2 * s) / 12 + (Math.random() - 0.5) * 0.2;
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (Math.random() * 3.4 + 1.4),
+                  vy: Math.sin(ang) * (Math.random() * 3.4 + 1.4),
+                  alpha: 0.98,
+                  size: Math.random() * 1.4 + 1.2,
+                  color: s % 2 === 0 ? '#e0ffff' : '#00f2fe',
+                });
+              }
+            } else if (predator.specialType === 'sun' && prey.specialType === 'ice_planet') {
+              // Sun absorbs Ice Planet with a very small solar flare + light steam
+              playCelestialTierSound('sun', sfxVolumeRef.current * 0.72);
+              ripples.push(
+                {
+                  x: px,
+                  y: py,
+                  radius: Math.max(6, predator.size * 0.95),
+                  maxRadius: Math.max(30, predator.size * 2.15),
+                  alpha: 0.88,
+                  speed: 2.8,
+                  lineWidth: 1.8,
+                  color: '#fbbf24',
+                },
+                {
+                  x: tx,
+                  y: ty,
+                  radius: 3,
+                  maxRadius: 24,
+                  alpha: 0.72,
+                  speed: 2.4,
+                  lineWidth: 1.2,
+                  color: '#fef08a',
+                }
+              );
+              const flareAng = Math.atan2(ty - py, tx - px);
+              for (let s = 0; s < 9; s++) {
+                const ang = flareAng + (Math.random() - 0.5) * 1.15;
+                sparks.push({
+                  x: px + Math.cos(flareAng) * predator.size * 0.9,
+                  y: py + Math.sin(flareAng) * predator.size * 0.9,
+                  vx: Math.cos(ang) * (Math.random() * 1.9 + 0.7),
+                  vy: Math.sin(ang) * (Math.random() * 1.9 + 0.7),
+                  alpha: 0.9,
+                  size: 1.3,
+                  color: s % 3 === 0 ? '#fef08a' : s % 3 === 1 ? '#fbbf24' : '#bae6fd',
+                });
+              }
+            } else if (predator.specialType === 'earth' && !predator.isLivingEarth && !predator.isRedWhiteMoon && prey.specialType === 'ice_planet') {
+              // Ice Planet x Regular Earth -> Slightly White Earth with white dust orbiting around it
+              predator.frostLevel = Math.min(1, (predator.frostLevel || 0) + 0.55);
+              if (!predator.frostDust) predator.frostDust = [];
+              for (let fd = 0; fd < 10; fd++) {
+                predator.frostDust.push({
+                  angle: (Math.PI * 2 * fd) / 10 + Math.random() * 0.4,
+                  distRatio: 1.24 + Math.random() * 0.45,
+                  size: 0.75 + Math.random() * 0.6,
+                  speed: (Math.random() > 0.5 ? 1 : -1) * (0.015 + Math.random() * 0.02),
+                });
+              }
+              if (predator.frostDust.length > 20) {
+                predator.frostDust.splice(0, predator.frostDust.length - 20);
+              }
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x: px,
+                y: py,
+                radius: predator.size,
+                maxRadius: 68,
+                alpha: 0.92,
+                speed: 3.6,
+                lineWidth: 2.0,
+                color: '#ffffff',
+              });
+              for (let s = 0; s < 14; s++) {
+                const ang = (Math.PI * 2 * s) / 14;
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (Math.random() * 2.4 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.4 + 0.8),
+                  alpha: 0.94,
+                  size: 1.45,
+                  color: s % 3 === 0 ? '#ffffff' : s % 3 === 1 ? '#f8fafc' : '#bae6fd',
+                });
+              }
+            } else if (predator.specialType === 'gas_giant' && prey.specialType === 'ice_planet') {
+              // Ice Planet x Gas Giant -> Absorbed + more white particles in rings + very small white crater
+              if (!predator.hasNoRings) {
+                if (!predator.ringDust) predator.ringDust = [];
+                for (let wr = 0; wr < 12; wr++) {
+                  predator.ringDust.push({
+                    angle: Math.random() * Math.PI * 2,
+                    radiusRatio: 0.82 + Math.random() * 0.26,
+                    size: 0.95 + Math.random() * 0.65,
+                    color: wr % 3 === 0 ? '#ffffff' : wr % 3 === 1 ? '#f8fafc' : '#e0f2fe',
+                    remainingMs: 120000,
+                    speed: 0.016 + Math.random() * 0.018,
+                  });
+                }
+                if (predator.ringDust.length > 84) {
+                  predator.ringDust.splice(0, predator.ringDust.length - 84);
+                }
+              }
+              if (!predator.whiteCraters) predator.whiteCraters = [];
+              predator.whiteCraters.push({
+                angle: Math.atan2(ty - py, tx - px),
+                distRatio: 0.36 + Math.random() * 0.34,
+                size: Math.min(2.1, Math.max(1.1, predator.size * 0.11)),
+              });
+              if (predator.whiteCraters.length > 5) {
+                predator.whiteCraters.shift();
+              }
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x: tx,
+                y: ty,
+                radius: 4,
+                maxRadius: 72,
+                alpha: 0.92,
+                speed: 3.8,
+                lineWidth: 2.0,
+                color: '#ffffff',
+              });
+              for (let s = 0; s < 14; s++) {
+                const ang = (Math.PI * 2 * s) / 14;
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (Math.random() * 2.6 + 0.9),
+                  vy: Math.sin(ang) * (Math.random() * 2.6 + 0.9),
+                  alpha: 0.94,
+                  size: 1.5,
+                  color: s % 2 === 0 ? '#ffffff' : '#bae6fd',
+                });
+              }
+            } else if (prey.specialType === 'ice_planet') {
+              // Absorbed small cold Ice Planet emits frosty cyan/white shards
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x: tx,
+                y: ty,
+                radius: 4,
+                maxRadius: 68,
+                alpha: 0.9,
+                speed: 3.8,
+                lineWidth: 2.0,
+                color: '#bae6fd',
+              });
+              for (let s = 0; s < 12; s++) {
+                const ang = (Math.PI * 2 * s) / 12;
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (Math.random() * 2.6 + 0.9),
+                  vy: Math.sin(ang) * (Math.random() * 2.6 + 0.9),
+                  alpha: 0.92,
+                  size: 1.5,
+                  color: s % 2 === 0 ? '#ffffff' : '#7dd3fc',
+                });
+              }
+            } else if (prey.isHotRedMoon) {
+              // Hot Red Moon emits noticeably redder debris & ember sparks on any collision
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x: tx,
+                y: ty,
+                radius: 4,
+                maxRadius: 64,
+                alpha: 0.92,
+                speed: 3.6,
+                lineWidth: 2.0,
+                color: '#ef4444',
+              });
+              for (let s = 0; s < 12; s++) {
+                const ang = (Math.PI * 2 * s) / 12;
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (Math.random() * 2.6 + 0.9),
+                  vy: Math.sin(ang) * (Math.random() * 2.6 + 0.9),
+                  alpha: 0.94,
+                  size: 1.6,
+                  color: s % 3 === 0 ? '#dc2626' : s % 3 === 1 ? '#ef4444' : '#f97316',
+                });
+              }
+              for (let db = 0; db < 9; db++) {
+                const ang = (Math.PI * 2 * db) / 9 + (Math.random() - 0.5) * 0.3;
+                breakupDebris.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (1.6 + Math.random() * 3.0),
+                  vy: Math.sin(ang) * (1.6 + Math.random() * 3.0),
+                  alpha: 0.94,
+                  size: Math.random() * 1.8 + 1.1,
+                  color: db % 3 === 0 ? '#dc2626' : db % 3 === 1 ? '#ef4444' : '#f97316',
+                });
+              }
+            } else if (prey.isWaterMoon) {
+              // Water Moon emits noticeably bluer dust upon destruction
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x: tx,
+                y: ty,
+                radius: 4,
+                maxRadius: 64,
+                alpha: 0.92,
+                speed: 3.6,
+                lineWidth: 2.0,
+                color: '#38bdf8',
+              });
+              for (let s = 0; s < 12; s++) {
+                const ang = (Math.PI * 2 * s) / 12;
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (Math.random() * 2.5 + 0.9),
+                  vy: Math.sin(ang) * (Math.random() * 2.5 + 0.9),
+                  alpha: 0.94,
+                  size: 1.55,
+                  color: s % 3 === 0 ? '#38bdf8' : s % 3 === 1 ? '#7dd3fc' : '#bae6fd',
+                });
+              }
+              for (let db = 0; db < 9; db++) {
+                const ang = (Math.PI * 2 * db) / 9 + (Math.random() - 0.5) * 0.3;
+                breakupDebris.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (1.6 + Math.random() * 2.9),
+                  vy: Math.sin(ang) * (1.6 + Math.random() * 2.9),
+                  alpha: 0.94,
+                  size: Math.random() * 1.7 + 1.1,
+                  color: db % 3 === 0 ? '#0ea5e9' : db % 3 === 1 ? '#38bdf8' : '#7dd3fc',
+                });
+              }
+            } else if (predator.specialType === 'sun' && prey.specialType === 'red_planet') {
+              // Sun engulfs Red Planet with an amber-red solar flare shockwave
+              playCelestialTierSound('sun', sfxVolumeRef.current);
+              ripples.push({
+                x: tx,
+                y: ty,
+                radius: Math.max(8, predator.size),
+                maxRadius: 140,
+                alpha: 0.95,
+                speed: 4.4,
+                lineWidth: 3.0,
+                color: '#f97316',
+              });
+              ripples.push({
+                x: tx,
+                y: ty,
+                radius: Math.max(6, predator.size * 0.8),
+                maxRadius: 108,
+                alpha: 0.88,
+                speed: 3.6,
+                lineWidth: 2.2,
+                color: '#ef4444',
+              });
+              for (let s = 0; s < 16; s++) {
+                const ang = (Math.PI * 2 * s) / 16;
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: Math.cos(ang) * (Math.random() * 3.2 + 1.2),
+                  vy: Math.sin(ang) * (Math.random() * 3.2 + 1.2),
+                  alpha: 0.95,
+                  size: 1.9,
+                  color: s % 2 === 0 ? '#fbbf24' : '#ef4444',
+                });
+              }
+            } else {
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              sparks.push({
+                x: tx,
+                y: ty,
+                vx: (Math.random() - 0.5) * 2.5,
+                vy: (Math.random() - 0.5) * 2.5,
+                alpha: 0.9,
+                size: 1.6,
+                color: prey.color || '#00f2fe',
+              });
+            }
 
             if (prey.isPermanent || prey.specialType || prey.isHyperFast || comets.length > initialCometCount) {
               comets.splice(k, 1);
@@ -3579,6 +6409,983 @@ export default function App() {
               prey.destructionProgress = 0;
             }
           }
+        }
+      }
+
+      // 6b. STANDARD COMET <-> STANDARD COMET COLLISIONS:
+      // Grazing touches deflect softly; completely direct high-impact collisions destroy both into small dust!
+      const recycleOrRemoveStdComet = (idx: number) => {
+        const tgt = comets[idx];
+        if (!tgt) return;
+        if (tgt.isPermanent || comets.length > initialCometCount) {
+          comets.splice(idx, 1);
+        } else {
+          tgt.radius = maxDimension;
+          tgt.originalRadius = maxDimension;
+          tgt.angle = Math.random() * Math.PI * 2;
+          tgt.size = tgt.originalSize;
+          tgt.alpha = Math.random() * 0.5 + 0.25;
+          tgt.speed = 0.002 + Math.random() * 0.003;
+          tgt.perturbX = 0;
+          tgt.perturbY = 0;
+          tgt.isFlinging = false;
+          tgt.flingVx = 0;
+          tgt.flingVy = 0;
+          tgt.isBreakingApart = false;
+          tgt.destructionProgress = 0;
+        }
+      };
+
+      for (let j = comets.length - 1; j >= 0; j--) {
+        const c1 = comets[j];
+        if (!c1 || c1.specialType || c1.isHyperFast || c1.isHeld || c1.isBreakingApart) continue;
+        const p1 = getCometPos(c1, dynamicCenterX, dynamicCenterY);
+
+        for (let k = j - 1; k >= 0; k--) {
+          const c2 = comets[k];
+          if (!c2 || c2.specialType || c2.isHyperFast || c2.isHeld || c2.isBreakingApart) continue;
+          const p2 = getCometPos(c2, dynamicCenterX, dynamicCenterY);
+
+          const dx = p1.x - p2.x;
+          const dy = p1.y - p2.y;
+          const d = Math.hypot(dx, dy);
+          const touchR = c1.size + c2.size + 1.8;
+          if (d > touchR) continue;
+
+          const getCometVel = (cm: Comet) => {
+            if (cm.isFlinging) return { vx: cm.flingVx || 0, vy: cm.flingVy || 0 };
+            const ang = cm.angle + vortexRotation;
+            const rate = cm.speed + 0.0015 + vortexImpulseSpeed;
+            return {
+              vx: -Math.sin(ang) * cm.radius * 1.2 * rate,
+              vy: Math.cos(ang) * cm.radius * 0.7 * rate,
+            };
+          };
+          const v1 = getCometVel(c1);
+          const v2 = getCometVel(c2);
+          const rvx = v1.vx - v2.vx;
+          const rvy = v1.vy - v2.vy;
+          const relSpd = Math.hypot(rvx, rvy);
+          const safeD = d > 0.01 ? d : 1;
+          const nx = d > 0.01 ? dx / safeD : 1;
+          const ny = d > 0.01 ? dy / safeD : 0;
+          const closingVn = -(rvx * nx + rvy * ny);
+
+          // Completely direct high-overlap impact -> both shatter into small dust
+          if (d <= (c1.size + c2.size) * 0.58 && (closingVn > 1.25 || relSpd > 1.85)) {
+            const mx = (p1.x + p2.x) * 0.5;
+            const my = (p1.y + p2.y) * 0.5;
+            playCelestialTierSound('absorb', sfxVolumeRef.current);
+            ripples.push({
+              x: mx,
+              y: my,
+              radius: 2,
+              maxRadius: 24,
+              alpha: 0.75,
+              speed: 2.8,
+              lineWidth: 1.2,
+              color: '#cbd5e1',
+            });
+            for (let sp = 0; sp < 8; sp++) {
+              const ang = (Math.PI * 2 * sp) / 8 + (Math.random() - 0.5) * 0.4;
+              sparks.push({
+                x: mx,
+                y: my,
+                vx: Math.cos(ang) * (0.7 + Math.random() * 1.8),
+                vy: Math.sin(ang) * (0.7 + Math.random() * 1.8),
+                alpha: 0.85,
+                size: 1.1,
+                color: sp % 3 === 0 ? c1.color : sp % 3 === 1 ? c2.color : '#cbd5e1',
+              });
+            }
+            for (let db = 0; db < 6; db++) {
+              const ang = (Math.PI * 2 * db) / 6 + (Math.random() - 0.5) * 0.4;
+              breakupDebris.push({
+                x: mx,
+                y: my,
+                vx: Math.cos(ang) * (0.6 + Math.random() * 1.5),
+                vy: Math.sin(ang) * (0.6 + Math.random() * 1.5),
+                alpha: 0.82,
+                size: 0.9,
+                color: db % 2 === 0 ? '#cbd5e1' : '#94a3b8',
+              });
+            }
+
+            // Remove/recycle higher index first so lower index stays valid
+            recycleOrRemoveStdComet(j);
+            recycleOrRemoveStdComet(k);
+            if (j >= comets.length) j = comets.length;
+            break;
+          }
+
+          // Grazing deflection
+          if (
+            relSpd > 0.16 &&
+            (!c1.cometGrazeCooldownUntil || now >= c1.cometGrazeCooldownUntil) &&
+            (!c2.cometGrazeCooldownUntil || now >= c2.cometGrazeCooldownUntil)
+          ) {
+            c1.cometGrazeCooldownUntil = now + 380;
+            c2.cometGrazeCooldownUntil = now + 380;
+            if (c1.isFlinging) {
+              c1.flingVx = (c1.flingVx || 0) + nx * 0.95;
+              c1.flingVy = (c1.flingVy || 0) + ny * 0.95;
+            } else {
+              c1.perturbX += nx * 4.5;
+              c1.perturbY += ny * 4.5;
+            }
+            if (c2.isFlinging) {
+              c2.flingVx = (c2.flingVx || 0) - nx * 0.95;
+              c2.flingVy = (c2.flingVy || 0) - ny * 0.95;
+            } else {
+              c2.perturbX -= nx * 4.5;
+              c2.perturbY -= ny * 4.5;
+            }
+            const mx = (p1.x + p2.x) * 0.5;
+            const my = (p1.y + p2.y) * 0.5;
+            for (let sp = 0; sp < 3; sp++) {
+              const ang = Math.random() * Math.PI * 2;
+              sparks.push({
+                x: mx,
+                y: my,
+                vx: Math.cos(ang) * (0.6 + Math.random() * 1.1),
+                vy: Math.sin(ang) * (0.6 + Math.random() * 1.1),
+                alpha: 0.72,
+                size: 0.95,
+                color: sp % 2 === 0 ? c1.color : c2.color,
+              });
+            }
+          }
+        }
+      }
+
+      // Orbiting Gas Giant Reddish-White Moons: behave like an Earth on collisions (orbiting or while flung)
+      for (let gIdx = comets.length - 1; gIdx >= 0; gIdx--) {
+        const gasBody = comets[gIdx];
+        if (!gasBody || gasBody.specialType !== 'gas_giant' || !gasBody.moons || gasBody.moons.length === 0 || gasBody.isHeld) {
+          continue;
+        }
+        const gPos = getCometPos(gasBody, dynamicCenterX, dynamicCenterY);
+        for (let mIdx = gasBody.moons.length - 1; mIdx >= 0; mIdx--) {
+          const moon = gasBody.moons[mIdx];
+          const mPos = getGasGiantMoonPos(gasBody, gPos.x, gPos.y, moon);
+          let moonConsumed = false;
+
+          // Hot Red Orbiting Moon cools back down to reddish-white when soaked in the bottom Nebula
+          if (moon.isHotRed) {
+            const mNebulaY = getConcaveBaseY(mPos.x);
+            if (mPos.y >= mNebulaY - 18) {
+              moon.coolTimer = (moon.coolTimer || 0) + 16.67 * ts;
+              if (Math.random() < 0.35) {
+                sparks.push({
+                  x: mPos.x + (Math.random() - 0.5) * 10,
+                  y: mPos.y + (Math.random() - 0.5) * 10,
+                  vx: (Math.random() - 0.5) * 1.1,
+                  vy: -Math.random() * 1.6,
+                  alpha: 0.85,
+                  size: 1.2,
+                  color: Math.random() > 0.5 ? '#38bdf8' : '#e0f2fe',
+                });
+              }
+              if (moon.coolTimer >= 2200) {
+                moon.isHotRed = false;
+                moon.coolTimer = 0;
+                gasBody.pulseAnim = 1.0;
+                playCelestialTierSound('dock', sfxVolumeRef.current);
+                ripples.push({
+                  x: mPos.x,
+                  y: mPos.y,
+                  radius: moon.size + 1,
+                  maxRadius: 44,
+                  alpha: 0.9,
+                  speed: 3.0,
+                  lineWidth: 1.6,
+                  color: '#38bdf8',
+                });
+              }
+            } else if (moon.coolTimer && moon.coolTimer > 0) {
+              moon.coolTimer = Math.max(0, moon.coolTimer - 32 * ts);
+            }
+          }
+
+          // Check Central Black Hole proximity for orbiting Moon:
+          // - Too close -> immediate event-horizon absorption
+          // - Grazing Black Hole tidal zone -> detaches into Black Hole orbit and tears apart over 30s
+          const mDistCenter = Math.hypot(mPos.x - dynamicCenterX, mPos.y - dynamicCenterY);
+          const mRelX = (mPos.x - dynamicCenterX) / 1.2;
+          const mRelY = (mPos.y - dynamicCenterY) / 0.7;
+          const mEllipR = Math.hypot(mRelX, mRelY);
+          if (mDistCenter <= EVENT_HORIZON_R + moon.size + 4) {
+            centralAuraScaleBonus += 2.2;
+            centralAuraShakeBonus += 1.0;
+            playCelestialTierSound('earth', sfxVolumeRef.current);
+            const isWaterM = Boolean(moon.hasWater && !moon.isHotRed);
+            ripples.push({
+              x: dynamicCenterX,
+              y: dynamicCenterY,
+              radius: 8,
+              maxRadius: 105,
+              alpha: 0.95,
+              speed: 3.8,
+              lineWidth: 2.2,
+              color: moon.isHotRed ? '#ef4444' : isWaterM ? '#7dd3fc' : '#38bdf8',
+            });
+            for (let sp = 0; sp < 14; sp++) {
+              const ang = (Math.PI * 2 * sp) / 14;
+              sparks.push({
+                x: mPos.x,
+                y: mPos.y,
+                vx: Math.cos(ang) * (Math.random() * 2.2 + 0.8),
+                vy: Math.sin(ang) * (Math.random() * 2.2 + 0.8),
+                alpha: 0.92,
+                size: 1.5,
+                color: moon.isHotRed
+                  ? sp % 2 === 0
+                    ? '#dc2626'
+                    : '#f97316'
+                  : isWaterM
+                    ? sp % 2 === 0
+                      ? '#38bdf8'
+                      : '#7dd3fc'
+                    : sp % 2 === 0
+                      ? '#ffe4e6'
+                      : '#00f2fe',
+              });
+            }
+            if (moon.isHotRed || isWaterM) {
+              for (let db = 0; db < 8; db++) {
+                const ang = (Math.PI * 2 * db) / 8;
+                breakupDebris.push({
+                  x: mPos.x,
+                  y: mPos.y,
+                  vx: Math.cos(ang) * (1.5 + Math.random() * 2.8),
+                  vy: Math.sin(ang) * (1.5 + Math.random() * 2.8),
+                  alpha: 0.94,
+                  size: Math.random() * 1.8 + 1.0,
+                  color: moon.isHotRed
+                    ? db % 3 === 0
+                      ? '#dc2626'
+                      : db % 3 === 1
+                        ? '#ef4444'
+                        : '#f97316'
+                    : db % 3 === 0
+                      ? '#0ea5e9'
+                      : db % 3 === 1
+                        ? '#38bdf8'
+                        : '#7dd3fc',
+                });
+              }
+            }
+            gasBody.moons.splice(mIdx, 1);
+            continue;
+          } else if (mEllipR <= TIDAL_DISRUPTION_R + 18 || mDistCenter <= EVENT_HORIZON_R + 46) {
+            playCelestialTierSound('absorb', sfxVolumeRef.current);
+            ripples.push({
+              x: mPos.x,
+              y: mPos.y,
+              radius: moon.size + 2,
+              maxRadius: 68,
+              alpha: 0.9,
+              speed: 3.2,
+              lineWidth: 1.8,
+              color: moon.isHotRed ? '#ef4444' : '#00f2fe',
+            });
+            comets.push({
+              angle: Math.atan2(mRelY, mRelX) - vortexRotation,
+              radius: Math.max(EVENT_HORIZON_R + 12, mEllipR),
+              originalRadius: Math.max(EVENT_HORIZON_R + 12, mEllipR),
+              speed: (gasBody.speed >= 0 ? 1 : -1) * 0.012,
+              size: moon.size,
+              alpha: 1.0,
+              originalSize: moon.size,
+              perturbX: 0,
+              perturbY: 0,
+              isBreakingApart: false,
+              destructionProgress: 0,
+              color: moon.isHotRed ? '#ef4444' : '#fff1f2',
+              isPermanent: true,
+              specialType: 'earth',
+              isRedWhiteMoon: true,
+              isWaterMoon: moon.hasWater,
+              hasMoonRing: moon.hasRing,
+              isHotRedMoon: moon.isHotRed,
+              ringDust: moon.ringDust,
+              isTidalTearing: true,
+              tidalTearProgress: 0,
+              mass: 1.4,
+            });
+            gasBody.moons.splice(mIdx, 1);
+            continue;
+          }
+
+          for (let k = comets.length - 1; k >= 0; k--) {
+            if (k === gIdx) continue;
+            const prey = comets[k];
+            if (!prey || prey.isHeld) continue;
+
+            const preyPos = getCometPos(prey, dynamicCenterX, dynamicCenterY);
+            const tx = preyPos.x;
+            const ty = preyPos.y;
+            const dMoon = Math.hypot(mPos.x - tx, mPos.y - ty);
+
+            // Orbiting Moon <-> Another Gas Giant's Orbiting Moon collision (behaves like Earth + Earth -> Red Planet + Spaceship!)
+            if (prey.specialType === 'gas_giant' && prey.moons && prey.moons.length > 0) {
+              let hitOtherMoon = false;
+              for (let omIdx = prey.moons.length - 1; omIdx >= 0; omIdx--) {
+                const otherMoon = prey.moons[omIdx];
+                const omPos = getGasGiantMoonPos(prey, tx, ty, otherMoon);
+                if (Math.hypot(mPos.x - omPos.x, mPos.y - omPos.y) <= moon.size + otherMoon.size + 3.5) {
+                  const collideX = (mPos.x + omPos.x) * 0.5;
+                  const collideY = (mPos.y + omPos.y) * 0.5;
+                  const cRx = (collideX - dynamicCenterX) / 1.2;
+                  const cRy = (collideY - dynamicCenterY) / 0.7;
+                  const cRad = Math.max(TIDAL_DISRUPTION_R + 14, Math.hypot(cRx, cRy));
+                  const hadHotRed = Boolean(moon.isHotRed || otherMoon.isHotRed);
+
+                  comets.push({
+                    angle: Math.atan2(cRy, cRx) - vortexRotation,
+                    radius: cRad,
+                    originalRadius: cRad,
+                    speed: (gasBody.speed >= 0 ? 1 : -1) * 0.0022,
+                    size: 10,
+                    originalSize: 10,
+                    alpha: 1.0,
+                    perturbX: 0,
+                    perturbY: 0,
+                    isBreakingApart: false,
+                    destructionProgress: 0,
+                    color: '#ef4444',
+                    isPermanent: true,
+                    specialType: 'red_planet',
+                    mass: 2.4,
+                    pulseAnim: 1.0,
+                  });
+
+                  playCelestialTierSound('redplanet', sfxVolumeRef.current);
+                  ripples.push({
+                    x: collideX,
+                    y: collideY,
+                    radius: 8,
+                    maxRadius: 130,
+                    alpha: 0.95,
+                    speed: 4.0,
+                    lineWidth: 2.8,
+                    color: '#ef4444',
+                  });
+                  for (let sp = 0; sp < 16; sp++) {
+                    const ang = (Math.PI * 2 * sp) / 16;
+                    sparks.push({
+                      x: collideX,
+                      y: collideY,
+                      vx: Math.cos(ang) * (Math.random() * 3.0 + 1.0),
+                      vy: Math.sin(ang) * (Math.random() * 3.0 + 1.0),
+                      alpha: 0.95,
+                      size: 1.8,
+                      color: hadHotRed ? (sp % 2 === 0 ? '#dc2626' : '#f97316') : '#ef4444',
+                    });
+                  }
+                  if (hadHotRed) {
+                    for (let db = 0; db < 10; db++) {
+                      const ang = (Math.PI * 2 * db) / 10 + (Math.random() - 0.5) * 0.3;
+                      breakupDebris.push({
+                        x: collideX,
+                        y: collideY,
+                        vx: Math.cos(ang) * (1.8 + Math.random() * 3.2),
+                        vy: Math.sin(ang) * (1.8 + Math.random() * 3.2),
+                        alpha: 0.96,
+                        size: Math.random() * 2.0 + 1.2,
+                        color: db % 3 === 0 ? '#dc2626' : db % 3 === 1 ? '#ef4444' : '#f97316',
+                      });
+                    }
+                  }
+
+                  const escAng = Math.atan2(collideY - dynamicCenterY, collideX - dynamicCenterX) + (Math.random() - 0.5) * 0.5;
+                  const shipSpd = 5.2 + Math.random() * 1.5;
+                  spaceships.push({
+                    x: collideX + Math.cos(escAng) * 19.0,
+                    y: collideY + Math.sin(escAng) * 19.0,
+                    vx: Math.cos(escAng) * shipSpd,
+                    vy: Math.sin(escAng) * shipSpd,
+                    angle: escAng,
+                    alpha: 1.0,
+                    exhaust: [],
+                    ageMs: 0,
+                  });
+                  playCelestialTierSound('spaceship', sfxVolumeRef.current);
+
+                  prey.moons.splice(omIdx, 1);
+                  gasBody.moons.splice(mIdx, 1);
+                  moonConsumed = true;
+                  hitOtherMoon = true;
+                  break;
+                }
+              }
+              if (hitOtherMoon) break;
+            }
+
+            // Check ring-plane grazing BEFORE core contact radius check
+            if (prey.specialType === 'gas_giant' && !prey.hasNoRings && dMoon > prey.size + moon.size + 1) {
+              const rR = prey.ringRadius || 27;
+              if (!moon.hasRing && dMoon <= rR + moon.size + 6) {
+                const cosR = Math.cos(0.35);
+                const sinR = Math.sin(0.35);
+                const relX = mPos.x - tx;
+                const relY = mPos.y - ty;
+                const lx = relX * cosR - relY * sinR;
+                const ly = relX * sinR + relY * cosR;
+                const rTilt = prey.ringTilt || 0.42;
+                const ellipR = Math.hypot(lx, ly / rTilt);
+                if (ellipR >= rR * 0.72 && ellipR <= rR * 1.18) {
+                  moon.hasRing = true;
+                  gasBody.pulseAnim = 1.0;
+                  playCelestialTierSound('dock', sfxVolumeRef.current);
+                  ripples.push({
+                    x: mPos.x,
+                    y: mPos.y,
+                    radius: moon.size + 2,
+                    maxRadius: 48,
+                    alpha: 0.9,
+                    speed: 3.0,
+                    lineWidth: 1.6,
+                    color: '#ec4899',
+                  });
+                  for (let sp = 0; sp < 8; sp++) {
+                    const ang = (Math.PI * 2 * sp) / 8;
+                    sparks.push({
+                      x: mPos.x,
+                      y: mPos.y,
+                      vx: Math.cos(ang) * (Math.random() * 1.8 + 0.6),
+                      vy: Math.sin(ang) * (Math.random() * 1.8 + 0.6),
+                      alpha: 0.9,
+                      size: 1.3,
+                      color: sp % 2 === 0 ? '#ec4899' : '#38bdf8',
+                    });
+                  }
+                }
+              }
+            } else if (prey.specialType === 'sun' && prey.hasRings && dMoon > prey.size + moon.size + 1) {
+              const rR = Math.max(prey.ringRadius || 26, prey.size * 2.0);
+              if ((!moon.isHotRed || moon.hasWater) && dMoon <= rR + moon.size + 6) {
+                const cosR = Math.cos(0.35);
+                const sinR = Math.sin(0.35);
+                const relX = mPos.x - tx;
+                const relY = mPos.y - ty;
+                const lx = relX * cosR - relY * sinR;
+                const ly = relX * sinR + relY * cosR;
+                const rTilt = prey.ringTilt || 0.42;
+                const ellipR = Math.hypot(lx, ly / rTilt);
+                if (ellipR >= rR * 0.74 && ellipR <= rR * 1.16) {
+                  const hadWater = Boolean(moon.hasWater);
+                  moon.hasWater = false;
+                  moon.isHotRed = true;
+                  gasBody.pulseAnim = 1.0;
+                  playCelestialTierSound(hadWater ? 'absorb' : 'sun', sfxVolumeRef.current);
+                  ripples.push({
+                    x: mPos.x,
+                    y: mPos.y,
+                    radius: moon.size + 2,
+                    maxRadius: hadWater ? 58 : 52,
+                    alpha: 0.92,
+                    speed: 3.2,
+                    lineWidth: 1.8,
+                    color: hadWater ? '#bae6fd' : '#ef4444',
+                  });
+                  for (let sp = 0; sp < (hadWater ? 14 : 10); sp++) {
+                    const ang = hadWater ? -Math.PI * 0.5 + (Math.random() - 0.5) * 2.2 : (Math.PI * 2 * sp) / 10;
+                    sparks.push({
+                      x: mPos.x,
+                      y: mPos.y,
+                      vx: Math.cos(ang) * (hadWater ? 0.9 + Math.random() * 1.8 : Math.random() * 2.1 + 0.7),
+                      vy: Math.sin(ang) * (hadWater ? 1.1 + Math.random() * 2.0 : Math.random() * 2.1 + 0.7) - (hadWater ? 0.45 : 0),
+                      alpha: 0.95,
+                      size: hadWater ? 1.45 + Math.random() * 0.85 : 1.4,
+                      color: hadWater
+                        ? sp % 3 === 0
+                          ? '#ffffff'
+                          : sp % 3 === 1
+                            ? '#e0f2fe'
+                            : '#bae6fd'
+                        : sp % 2 === 0
+                          ? '#ef4444'
+                          : '#fb923c',
+                    });
+                  }
+                }
+              }
+            }
+
+            // Ringed Orbiting Moon captures touching standard comets into 2-minute ring dust; Hyper-Fast comets temporarily scrape its rings
+            if (moon.hasRing && !prey.specialType && dMoon > moon.size + prey.size + 0.6) {
+              const mr = moon.size * 1.9;
+              if (dMoon <= mr + prey.size + 4) {
+                const cosR = Math.cos(0.35);
+                const sinR = Math.sin(0.35);
+                const relX = tx - mPos.x;
+                const relY = ty - mPos.y;
+                const lx = relX * cosR - relY * sinR;
+                const ly = relX * sinR + relY * cosR;
+                const ellipR = Math.hypot(lx, ly / 0.42);
+                if (ellipR >= mr * 0.7 && ellipR <= mr * 1.22) {
+                  if (prey.isHyperFast) {
+                    if (!prey.ringScrapeCooldownUntil || now > prey.ringScrapeCooldownUntil) {
+                      prey.ringScrapeCooldownUntil = now + 220;
+                      moon.ringGrazeAngle = Math.atan2(ly / 0.42, lx);
+                      moon.ringGrazeTimerMs = 1500;
+                      playCelestialTierSound('hyper', sfxVolumeRef.current);
+                      for (let sp = 0; sp < 6; sp++) {
+                        const ang = (Math.PI * 2 * sp) / 6;
+                        sparks.push({
+                          x: tx,
+                          y: ty,
+                          vx: Math.cos(ang) * (Math.random() * 1.9 + 0.6),
+                          vy: Math.sin(ang) * (Math.random() * 1.9 + 0.6),
+                          alpha: 0.9,
+                          size: 1.2,
+                          color: sp % 2 === 0 ? '#00f2fe' : '#ec4899',
+                        });
+                      }
+                    }
+                    continue;
+                  }
+                  if (!moon.ringDust) moon.ringDust = [];
+                  spawnRingDustFromComet(
+                    moon.ringDust,
+                    Math.atan2(ly / 0.42, lx),
+                    prey.color || '#ec4899',
+                    '#00f2fe'
+                  );
+                  const prevLen = comets.length;
+                  recycleOrRemoveComet(k, comets, initialCometCount, maxDimension);
+                  if (comets.length < prevLen && k < gIdx) gIdx--;
+                  continue;
+                }
+              }
+            }
+
+            if (dMoon > moon.size + prey.size + 3.5) continue;
+
+            if (prey.specialType === 'ice_planet') {
+              // Ice Planet x Orbiting Moon -> Orbiting Moon with Water!
+              moon.hasWater = true;
+              moon.isHotRed = false;
+              moon.size = Math.min(moon.size + 0.35, 5.2);
+              gasBody.pulseAnim = 1.0;
+              playCelestialTierSound('dock', sfxVolumeRef.current);
+              ripples.push(
+                { x: mPos.x, y: mPos.y, radius: moon.size + 1, maxRadius: 72, alpha: 0.94, speed: 3.4, lineWidth: 2.0, color: '#0284c7' },
+                { x: mPos.x, y: mPos.y, radius: moon.size, maxRadius: 52, alpha: 0.88, speed: 2.8, lineWidth: 1.5, color: '#bae6fd' }
+              );
+              for (let sp = 0; sp < 14; sp++) {
+                const ang = (Math.PI * 2 * sp) / 14;
+                sparks.push({
+                  x: mPos.x,
+                  y: mPos.y,
+                  vx: Math.cos(ang) * (Math.random() * 2.4 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.4 + 0.8),
+                  alpha: 0.92,
+                  size: 1.45,
+                  color: sp % 3 === 0 ? '#0284c7' : sp % 3 === 1 ? '#38bdf8' : '#ffffff',
+                });
+              }
+              comets.splice(k, 1);
+              if (k < gIdx) gIdx--;
+              continue;
+            }
+
+            if (!prey.specialType) {
+              // Orbiting Moon absorbs standard / hyper-fast comets just like an Earth
+              moon.size = Math.min(moon.size * 1.03, 5.2);
+              gasBody.pulseAnim = 1.0;
+              if (prey.isHyperFast) {
+                playCelestialTierSound('hyper', sfxVolumeRef.current);
+                ripples.push({
+                  x: tx,
+                  y: ty,
+                  radius: 4,
+                  maxRadius: 72,
+                  alpha: 0.95,
+                  speed: 4.5,
+                  lineWidth: 2.2,
+                  color: '#00f2fe',
+                });
+                for (let s = 0; s < 10; s++) {
+                  const ang = (Math.PI * 2 * s) / 10 + (Math.random() - 0.5) * 0.25;
+                  sparks.push({
+                    x: tx,
+                    y: ty,
+                    vx: Math.cos(ang) * (Math.random() * 3.0 + 1.2),
+                    vy: Math.sin(ang) * (Math.random() * 3.0 + 1.2),
+                    alpha: 0.95,
+                    size: 1.4,
+                    color: s % 2 === 0 ? '#e0ffff' : '#00f2fe',
+                  });
+                }
+              } else {
+                playCelestialTierSound('absorb', sfxVolumeRef.current);
+                sparks.push({
+                  x: tx,
+                  y: ty,
+                  vx: (Math.random() - 0.5) * 2.2,
+                  vy: (Math.random() - 0.5) * 2.2,
+                  alpha: 0.9,
+                  size: 1.5,
+                  color: prey.color || '#00f2fe',
+                });
+              }
+
+              if (prey.isPermanent || prey.isHyperFast || comets.length > initialCometCount) {
+                comets.splice(k, 1);
+                if (k < gIdx) gIdx--;
+              } else {
+                prey.radius = maxDimension;
+                prey.originalRadius = maxDimension;
+                prey.angle = Math.random() * Math.PI * 2;
+                prey.size = prey.originalSize;
+                prey.alpha = Math.random() * 0.5 + 0.25;
+                prey.speed = 0.002 + Math.random() * 0.003;
+                prey.perturbX = 0;
+                prey.perturbY = 0;
+                prey.isBreakingApart = false;
+                prey.destructionProgress = 0;
+              }
+              continue;
+            }
+
+            if (prey.specialType === 'earth') {
+              if (prey.isLivingEarth) {
+                // Large Living Earth nukes incoming Moon into debris AND slightly enlarges the Gas Giant / Super Gas Giant's rings!
+                const isWaterM = Boolean(moon.hasWater && !moon.isHotRed);
+                playCelestialTierSound('supernova', sfxVolumeRef.current);
+                ripples.push(
+                  { x: mPos.x, y: mPos.y, radius: 5, maxRadius: 115, alpha: 1.0, speed: 7.0, lineWidth: 3.8, color: '#ffffff' },
+                  { x: mPos.x, y: mPos.y, radius: 7, maxRadius: 180, alpha: 0.95, speed: 5.6, lineWidth: 3.2, color: isWaterM ? '#38bdf8' : '#fbbf24' },
+                  { x: mPos.x, y: mPos.y, radius: 8, maxRadius: 220, alpha: 0.88, speed: 4.6, lineWidth: 2.4, color: isWaterM ? '#7dd3fc' : '#ef4444' }
+                );
+                const mColors = isWaterM
+                  ? ['#e0f2fe', '#bae6fd', '#7dd3fc', '#38bdf8', '#fbbf24', '#ffffff']
+                  : ['#ffffff', '#fef08a', '#fbbf24', '#f97316', '#ef4444', '#ffe4e6'];
+                for (let sp = 0; sp < 34; sp++) {
+                  const ang = (Math.PI * 2 * sp) / 34 + (Math.random() - 0.5) * 0.25;
+                  const spd = 2.2 + Math.random() * 5.6;
+                  sparks.push({
+                    x: mPos.x,
+                    y: mPos.y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    alpha: 1.0,
+                    size: Math.random() * 2.2 + 1.2,
+                    color: mColors[sp % mColors.length],
+                  });
+                }
+                for (let db = 0; db < 14; db++) {
+                  const ang = (Math.PI * 2 * db) / 14 + (Math.random() - 0.5) * 0.35;
+                  const spd = 1.6 + Math.random() * 3.8;
+                  breakupDebris.push({
+                    x: mPos.x,
+                    y: mPos.y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    alpha: 0.96,
+                    size: Math.random() * 2.0 + 1.2,
+                    color: moon.isHotRed
+                      ? db % 3 === 0
+                        ? '#dc2626'
+                        : db % 3 === 1
+                          ? '#ef4444'
+                          : '#f97316'
+                      : isWaterM
+                        ? db % 3 === 0
+                          ? '#0ea5e9'
+                          : db % 3 === 1
+                            ? '#38bdf8'
+                            : '#7dd3fc'
+                        : db % 2 === 0
+                          ? '#ffe4e6'
+                          : '#f87171',
+                  });
+                }
+                gasBody.hasNoRings = false;
+                gasBody.ringRadius = Math.min(gasBody.size * 2.75, Math.max(27, gasBody.ringRadius || 27) + 3.2);
+                gasBody.pulseAnim = 1.0;
+                gasBody.moons.splice(mIdx, 1);
+                moonConsumed = true;
+                break;
+              }
+
+              // Orbiting Moon + Earth (or Detached Moon) -> Red Planet + escaping Retro Spaceship
+              const collideX = (mPos.x + tx) / 2;
+              const collideY = (mPos.y + ty) / 2;
+              const hadHotMoon = Boolean(moon.isHotRed || prey.isHotRedMoon);
+              prey.specialType = 'red_planet';
+              prey.isLivingEarth = false;
+              prey.isRedWhiteMoon = false;
+              prey.hasSlimRing = false;
+              prey.slimRingRemainingMs = 0;
+              prey.hasMoonRing = false;
+              prey.isHotRedMoon = false;
+              prey.frostLevel = 0;
+              prey.frostDust = undefined;
+              prey.nebulaHoverTimer = 0;
+              prey.size = 10;
+              prey.originalSize = 10;
+              prey.mass = 2.4;
+              prey.speed = Math.sign(prey.speed || 1) * 0.0022;
+              prey.color = '#ef4444';
+              prey.pulseAnim = 1.0;
+
+              playCelestialTierSound('redplanet', sfxVolumeRef.current);
+              ripples.push({
+                x: collideX,
+                y: collideY,
+                radius: 8,
+                maxRadius: 130,
+                alpha: 0.95,
+                speed: 4.0,
+                lineWidth: 2.8,
+                color: '#ef4444',
+              });
+              for (let sp = 0; sp < 16; sp++) {
+                const ang = (Math.PI * 2 * sp) / 16;
+                sparks.push({
+                  x: collideX,
+                  y: collideY,
+                  vx: Math.cos(ang) * (Math.random() * 3.0 + 1.0),
+                  vy: Math.sin(ang) * (Math.random() * 3.0 + 1.0),
+                  alpha: 0.95,
+                  size: 1.8,
+                  color: hadHotMoon ? (sp % 2 === 0 ? '#dc2626' : '#f97316') : '#ef4444',
+                });
+              }
+              if (hadHotMoon) {
+                for (let db = 0; db < 10; db++) {
+                  const ang = (Math.PI * 2 * db) / 10 + (Math.random() - 0.5) * 0.3;
+                  breakupDebris.push({
+                    x: collideX,
+                    y: collideY,
+                    vx: Math.cos(ang) * (1.8 + Math.random() * 3.2),
+                    vy: Math.sin(ang) * (1.8 + Math.random() * 3.2),
+                    alpha: 0.96,
+                    size: Math.random() * 2.0 + 1.2,
+                    color: db % 3 === 0 ? '#dc2626' : db % 3 === 1 ? '#ef4444' : '#f97316',
+                  });
+                }
+              }
+
+              const escapeAngle = Math.atan2(collideY - dynamicCenterY, collideX - dynamicCenterX) + (Math.random() - 0.5) * 0.5;
+              const shipSpeed = 5.2 + Math.random() * 1.5;
+              const launchOffset = prey.size + 9.0;
+              spaceships.push({
+                x: tx + Math.cos(escapeAngle) * launchOffset,
+                y: ty + Math.sin(escapeAngle) * launchOffset,
+                vx: Math.cos(escapeAngle) * shipSpeed,
+                vy: Math.sin(escapeAngle) * shipSpeed,
+                angle: escapeAngle,
+                alpha: 1.0,
+                exhaust: [],
+                ageMs: 0,
+              });
+              playCelestialTierSound('spaceship', sfxVolumeRef.current);
+
+              gasBody.moons.splice(mIdx, 1);
+              moonConsumed = true;
+              break;
+            }
+
+            if (prey.specialType === 'red_planet') {
+              // Orbiting Moon + Red Planet -> Terraforming Red Planet (+ bigger/longer & dual ships if already mid-terraform)
+              const collideX = (mPos.x + tx) / 2;
+              const collideY = (mPos.y + ty) / 2;
+              const wasMidTerraform = Boolean(prey.terraformingStage);
+
+              if (!prey.bodyId) {
+                prey.bodyId = nextCelestialId++;
+              }
+              prey.specialType = 'red_planet';
+              prey.isLivingEarth = false;
+              prey.isRedWhiteMoon = false;
+              prey.speed = Math.sign(prey.speed || 1) * 0.002;
+              prey.color = '#ef4444';
+              prey.pulseAnim = 1.0;
+
+              if (wasMidTerraform) {
+                prey.size = Math.min(16.8, Math.max(prey.size, 11.8) + 1.5);
+                prey.originalSize = prey.size;
+                prey.mass = (prey.mass || 2.8) + 0.85;
+                prey.terraformStageScale = Math.min(2.6, (prey.terraformStageScale || 1.0) + 0.5);
+                prey.terraformFinalEarthSize = Math.min(
+                  17.2,
+                  Math.max(prey.terraformFinalEarthSize || 12.2, prey.size + 0.7)
+                );
+              } else {
+                prey.size = Math.max(prey.size, 11.8);
+                prey.originalSize = prey.size;
+                prey.mass = Math.max(prey.mass || 2.4, 2.8);
+                prey.terraformingStage = 'blue_shift';
+                prey.terraformBlueProgress = 0;
+                prey.terraformGreenProgress = 0;
+                prey.terraformStageScale = 1.0;
+                prey.terraformFinalEarthSize = Math.max(12.2, prey.size + 0.4);
+              }
+
+              playCelestialTierSound('redplanet', sfxVolumeRef.current);
+              ripples.push(
+                {
+                  x: collideX,
+                  y: collideY,
+                  radius: 10,
+                  maxRadius: wasMidTerraform ? 180 : 150,
+                  alpha: 0.95,
+                  speed: 4.2,
+                  lineWidth: 3.0,
+                  color: '#38bdf8',
+                },
+                {
+                  x: collideX,
+                  y: collideY,
+                  radius: 8,
+                  maxRadius: wasMidTerraform ? 145 : 120,
+                  alpha: 0.9,
+                  speed: 3.6,
+                  lineWidth: 2.4,
+                  color: '#ef4444',
+                }
+              );
+              for (let sp = 0; sp < 18; sp++) {
+                const ang = (Math.PI * 2 * sp) / 18;
+                sparks.push({
+                  x: collideX,
+                  y: collideY,
+                  vx: Math.cos(ang) * (Math.random() * 3.0 + 1.1),
+                  vy: Math.sin(ang) * (Math.random() * 3.0 + 1.1),
+                  alpha: 0.95,
+                  size: 1.8,
+                  color: sp % 2 === 0 ? '#38bdf8' : '#ef4444',
+                });
+              }
+
+              const escapeAngle = Math.atan2(collideY - dynamicCenterY, collideX - dynamicCenterX) + (Math.random() - 0.5) * 0.45;
+              const shipSpeed = 5.4 + Math.random() * 1.4;
+              const launchOffset = prey.size + 9.0;
+              spaceships.push({
+                x: tx + Math.cos(escapeAngle) * launchOffset,
+                y: ty + Math.sin(escapeAngle) * launchOffset,
+                vx: Math.cos(escapeAngle) * shipSpeed,
+                vy: Math.sin(escapeAngle) * shipSpeed,
+                angle: escapeAngle,
+                alpha: 1.0,
+                exhaust: [],
+                isTerraformShip: true,
+                targetPlanetId: prey.bodyId,
+                isReturning: false,
+                ageMs: 0,
+              });
+
+              if (wasMidTerraform) {
+                const secondAngle = escapeAngle + (Math.random() > 0.5 ? 0.65 : -0.65);
+                spaceships.push({
+                  x: mPos.x + Math.cos(secondAngle) * (moon.size + 7.5),
+                  y: mPos.y + Math.sin(secondAngle) * (moon.size + 7.5),
+                  vx: Math.cos(secondAngle) * shipSpeed,
+                  vy: Math.sin(secondAngle) * shipSpeed,
+                  angle: secondAngle,
+                  alpha: 1.0,
+                  exhaust: [],
+                  isTerraformShip: true,
+                  targetPlanetId: prey.bodyId,
+                  isReturning: false,
+                  ageMs: 0,
+                });
+              }
+              playCelestialTierSound('spaceship', sfxVolumeRef.current);
+
+              gasBody.moons.splice(mIdx, 1);
+              moonConsumed = true;
+              break;
+            }
+
+            if (
+              prey.specialType === 'sun' ||
+              prey.specialType === 'hawking_star' ||
+              prey.specialType === 'blackhole' ||
+              prey.specialType === 'gas_giant'
+            ) {
+              // Higher-tier body swallows the orbiting Moon just as it swallows Earth
+              prey.pulseAnim = 1.0;
+              prey.size = Math.min(prey.size * 1.01, prey.originalSize * 1.5);
+              if (prey.specialType === 'blackhole') {
+                prey.absorptionCount = (prey.absorptionCount || 1) + 1;
+              }
+              const isWaterM = Boolean(moon.hasWater && !moon.isHotRed);
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x: mPos.x,
+                y: mPos.y,
+                radius: moon.size,
+                maxRadius: 56,
+                alpha: 0.9,
+                speed: 3.4,
+                lineWidth: 2.0,
+                color: moon.isHotRed
+                  ? '#ef4444'
+                  : isWaterM
+                    ? '#38bdf8'
+                    : prey.specialType === 'sun'
+                      ? '#fbbf24'
+                      : prey.specialType === 'gas_giant'
+                        ? '#ec4899'
+                        : '#00f2fe',
+              });
+              for (let sp = 0; sp < 8; sp++) {
+                const ang = (Math.PI * 2 * sp) / 8;
+                sparks.push({
+                  x: mPos.x,
+                  y: mPos.y,
+                  vx: Math.cos(ang) * (Math.random() * 2.2 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.2 + 0.8),
+                  alpha: 0.9,
+                  size: 1.4,
+                  color: moon.isHotRed
+                    ? sp % 2 === 0
+                      ? '#dc2626'
+                      : '#f97316'
+                    : isWaterM
+                      ? sp % 2 === 0
+                        ? '#38bdf8'
+                        : '#7dd3fc'
+                      : sp % 2 === 0
+                        ? '#ffe4e6'
+                        : '#00f2fe',
+                });
+              }
+              if (moon.isHotRed || isWaterM) {
+                for (let db = 0; db < 8; db++) {
+                  const ang = (Math.PI * 2 * db) / 8 + (Math.random() - 0.5) * 0.3;
+                  breakupDebris.push({
+                    x: mPos.x,
+                    y: mPos.y,
+                    vx: Math.cos(ang) * (1.6 + Math.random() * 2.8),
+                    vy: Math.sin(ang) * (1.6 + Math.random() * 2.8),
+                    alpha: 0.94,
+                    size: Math.random() * 1.8 + 1.0,
+                    color: moon.isHotRed
+                      ? db % 3 === 0
+                        ? '#dc2626'
+                        : db % 3 === 1
+                          ? '#ef4444'
+                          : '#f97316'
+                      : db % 3 === 0
+                        ? '#0ea5e9'
+                        : db % 3 === 1
+                          ? '#38bdf8'
+                          : '#7dd3fc',
+                  });
+                }
+              }
+              gasBody.moons.splice(mIdx, 1);
+              moonConsumed = true;
+              break;
+            }
+          }
+          if (moonConsumed) continue;
         }
       }
 
@@ -3606,11 +7413,11 @@ export default function App() {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
       ctx.fillRect(0, 0, width, height);
 
-      // FIND ACTIVE BLACK HOLES IN NEBULA REGION FOR TEMPORARY DUST SUCTION
+      // FIND ACTIVE BLACK HOLES & HAWKING STARS IN NEBULA REGION FOR TEMPORARY DUST SUCTION
       const activeNebulaBlackHoles: { x: number; y: number; r: number }[] = [];
       for (let b = 0; b < comets.length; b++) {
         const cb = comets[b];
-        if (cb.specialType === 'blackhole') {
+        if (cb.specialType === 'blackhole' || cb.specialType === 'hawking_star') {
           let bx = dynamicCenterX + cb.perturbX + Math.cos(cb.angle + vortexRotation) * cb.radius * 1.2;
           let by = dynamicCenterY + cb.perturbY + Math.sin(cb.angle + vortexRotation) * (cb.radius * 0.7);
           if ((cb.isHeld || cb.isFlinging) && cb.flingPosX !== undefined && cb.flingPosY !== undefined) {
@@ -3619,7 +7426,8 @@ export default function App() {
           }
           const concaveYAtX = getConcaveBaseY(bx);
           if (by >= concaveYAtX - 55) {
-            activeNebulaBlackHoles.push({ x: bx, y: by, r: 120 });
+            const suctionR = cb.specialType === 'hawking_star' ? 85 + (cb.hawkingProgress || 0) * 35 : 120;
+            activeNebulaBlackHoles.push({ x: bx, y: by, r: suctionR });
           }
         }
       }
@@ -3864,9 +7672,50 @@ export default function App() {
           p.perturbY *= decay96;
         }
 
-        // Advance rotating rings for gas giant
-        if (p.specialType === 'gas_giant') {
+        // Advance rotating rings & captured 2-minute comet ring dust
+        if (
+          p.specialType === 'gas_giant' ||
+          (p.specialType === 'sun' && p.hasRings) ||
+          (p.specialType === 'earth' && (p.hasSlimRing || p.hasLameRings || p.hasMoonRing))
+        ) {
           p.ringAngle = ((p.ringAngle || 0) + 0.025 * ts) % (Math.PI * 2);
+        }
+        if (p.ringGrazeTimerMs && p.ringGrazeTimerMs > 0) {
+          p.ringGrazeTimerMs = Math.max(0, p.ringGrazeTimerMs - 16.67 * ts);
+        }
+        if (p.frostDust && p.frostDust.length > 0) {
+          for (let fd = 0; fd < p.frostDust.length; fd++) {
+            p.frostDust[fd].angle = (p.frostDust[fd].angle + p.frostDust[fd].speed * ts) % (Math.PI * 2);
+          }
+        }
+        if (p.ringDust && p.ringDust.length > 0) {
+          for (let rd = p.ringDust.length - 1; rd >= 0; rd--) {
+            const dSpec = p.ringDust[rd];
+            dSpec.angle = (dSpec.angle + dSpec.speed * ts) % (Math.PI * 2);
+            dSpec.remainingMs -= 16.67 * ts;
+            if (dSpec.remainingMs <= 0) {
+              p.ringDust.splice(rd, 1);
+            }
+          }
+        }
+        if (p.specialType === 'gas_giant' && p.moons && p.moons.length > 0) {
+          for (let m = 0; m < p.moons.length; m++) {
+            const moon = p.moons[m];
+            moon.angle = (moon.angle + moon.speed * ts) % (Math.PI * 2);
+            if (moon.ringGrazeTimerMs && moon.ringGrazeTimerMs > 0) {
+              moon.ringGrazeTimerMs = Math.max(0, moon.ringGrazeTimerMs - 16.67 * ts);
+            }
+            if (moon.ringDust && moon.ringDust.length > 0) {
+              for (let rd = moon.ringDust.length - 1; rd >= 0; rd--) {
+                const dSpec = moon.ringDust[rd];
+                dSpec.angle = (dSpec.angle + dSpec.speed * ts) % (Math.PI * 2);
+                dSpec.remainingMs -= 16.67 * ts;
+                if (dSpec.remainingMs <= 0) {
+                  moon.ringDust.splice(rd, 1);
+                }
+              }
+            }
+          }
         }
 
         // Advance Hawking star internal absorption (consumes sun over 2 minutes / 120,000ms)
@@ -3877,6 +7726,7 @@ export default function App() {
             p.specialType = 'blackhole';
             p.hasYellowDisk = false;
             p.absorbedSunsForDisk = 0;
+            p.hasViolentHawkingAura = true;
             p.size = 9.2;
             p.originalSize = 9.2;
             p.mass = 3.0;
@@ -4003,7 +7853,7 @@ export default function App() {
           p.radius -= (p.specialType ? 0.08 : 0.16) * ts;
         }
 
-        // RED PLANET IN CONCAVE NEBULA: Condenses into Jupiter-like Gas Giant with moving nebula rings!
+        // RED PLANET IN CONCAVE NEBULA: Condenses into Jupiter-like Gas Giant with moving nebula rings (smoothly fades outside)
         if (p.specialType === 'red_planet') {
           const curveBottomY = getConcaveBaseY(x);
           if (y >= curveBottomY - 18) {
@@ -4035,6 +7885,10 @@ export default function App() {
               p.ringTilt = 0.42;
               p.ringAngle = 0;
               p.nebulaHoverTimer = 0;
+              p.terraformingStage = undefined;
+              p.terraformBlueProgress = 0;
+              p.terraformGreenProgress = 0;
+              p.isLivingEarth = false;
               p.pulseAnim = 1.0;
 
               playCelestialTierSound('gasgiant', sfxVolumeRef.current);
@@ -4060,44 +7914,525 @@ export default function App() {
                 color: '#00f2fe',
               });
             }
+          } else if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            // Smoothly fade out pink condensation charge ring when leaving the Nebula
+            p.nebulaHoverTimer = Math.max(0, p.nebulaHoverTimer - 32 * ts);
+          }
+
+          // Advance Earth+Red Planet Terraforming Timeline (30s blue shift -> 60s greening, scaled if boosted by 2nd Earth)
+          const tfScale = p.terraformStageScale || 1.0;
+          if (p.terraformingStage === 'blue_shift') {
+            p.terraformBlueProgress = Math.min(1, (p.terraformBlueProgress || 0) + (16.67 * ts) / (30000 * tfScale));
+            if (p.terraformBlueProgress >= 1) {
+              p.terraformingStage = 'awaiting_ship';
+            }
+          } else if (p.terraformingStage === 'greening') {
+            p.terraformGreenProgress = Math.min(1, (p.terraformGreenProgress || 0) + (16.67 * ts) / (60000 * tfScale));
+            const gProg = p.terraformGreenProgress;
+            const targetFinalSize = Math.max(12.2, p.terraformFinalEarthSize || p.size, p.size);
+            p.size = Math.max(p.size, 11.8 + gProg * (targetFinalSize - 11.8));
+            p.originalSize = p.size;
+
+            if (gProg >= 1) {
+              p.specialType = 'earth';
+              p.isLivingEarth = true;
+              p.terraformingStage = undefined;
+              p.size = targetFinalSize;
+              p.originalSize = targetFinalSize;
+              p.mass = Math.max(3.6, p.mass || 3.6);
+              p.color = '#0ea5e9';
+              p.speed = Math.sign(p.speed || 1) * 0.0011;
+              p.pulseAnim = 1.0;
+
+              playCelestialTierSound('earth', sfxVolumeRef.current);
+              ripples.push({
+                x,
+                y,
+                radius: 12,
+                maxRadius: 135,
+                alpha: 0.95,
+                speed: 3.8,
+                lineWidth: 2.5,
+                color: '#22c55e',
+              });
+              for (let s = 0; s < 14; s++) {
+                const ang = (Math.PI * 2 * s) / 14;
+                sparks.push({
+                  x,
+                  y,
+                  vx: Math.cos(ang) * (Math.random() * 2.2 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.2 + 0.8),
+                  alpha: 0.9,
+                  size: 1.6,
+                  color: s % 2 === 0 ? '#38bdf8' : '#22c55e',
+                });
+              }
+            }
+          }
+
+          // Ice-Planet cooling process: gradually cools hot Red Planet back into a normal Earth!
+          if (p.isCoolingToEarth) {
+            p.coolToEarthProgress = Math.min(1, (p.coolToEarthProgress || 0) + (16.67 * ts) / 25000);
+            if (Math.random() < 0.25) {
+              sparks.push({
+                x: x + (Math.random() - 0.5) * p.size * 1.6,
+                y: y + (Math.random() - 0.5) * p.size * 1.6,
+                vx: (Math.random() - 0.5) * 0.9,
+                vy: -Math.random() * 1.1,
+                alpha: 0.78,
+                size: 1.2,
+                color: Math.random() > 0.45 ? '#bae6fd' : '#ffffff',
+              });
+            }
+            if (p.coolToEarthProgress >= 1) {
+              p.specialType = 'earth';
+              p.isLivingEarth = false;
+              p.isCoolingToEarth = false;
+              p.coolToEarthProgress = 0;
+              p.terraformingStage = undefined;
+              p.terraformBlueProgress = 0;
+              p.terraformGreenProgress = 0;
+              p.size = 10;
+              p.originalSize = 10;
+              p.mass = 2.0;
+              p.color = '#38bdf8';
+              p.speed = Math.sign(p.speed || 1) * 0.001;
+              p.pulseAnim = 1.0;
+
+              playCelestialTierSound('earth', sfxVolumeRef.current);
+              ripples.push({
+                x,
+                y,
+                radius: 10,
+                maxRadius: 120,
+                alpha: 0.95,
+                speed: 3.6,
+                lineWidth: 2.2,
+                color: '#38bdf8',
+              });
+              for (let s = 0; s < 14; s++) {
+                const ang = (Math.PI * 2 * s) / 14;
+                sparks.push({
+                  x,
+                  y,
+                  vx: Math.cos(ang) * (Math.random() * 2.2 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.2 + 0.8),
+                  alpha: 0.9,
+                  size: 1.5,
+                  color: s % 2 === 0 ? '#38bdf8' : '#22c55e',
+                });
+              }
+            }
           }
         }
 
-        // TIDAL DISRUPTION: If comet gets super close to the central black hole (and not held), break apart
-        if (!p.isHeld && p.radius < TIDAL_DISRUPTION_R) {
-          p.isBreakingApart = true;
-          p.destructionProgress += 0.035 * ts;
+        // RINGLESS GAS GIANT / SUPER GAS GIANT IN CONCAVE NEBULA: Regains moving nebula rings after 3s soak!
+        if (p.specialType === 'gas_giant' && p.hasNoRings) {
+          const curveBottomY = getConcaveBaseY(x);
+          if (y >= curveBottomY - 18) {
+            p.nebulaHoverTimer = (p.nebulaHoverTimer || 0) + 16.67 * ts;
+            if (Math.random() < 0.4) {
+              sparks.push({
+                x: x + (Math.random() - 0.5) * 24,
+                y: y + (Math.random() - 0.5) * 24,
+                vx: (Math.random() - 0.5) * 1.4,
+                vy: -Math.random() * 2.0,
+                alpha: 0.9,
+                size: 1.5,
+                color: Math.random() > 0.5 ? '#f472b6' : '#38bdf8',
+              });
+            }
+            if (p.nebulaHoverTimer >= 3000) {
+              p.hasNoRings = false;
+              p.ringRadius = Math.max(32, p.size * 1.95);
+              p.ringTilt = 0.42;
+              p.ringAngle = 0;
+              p.nebulaHoverTimer = 0;
+              p.pulseAnim = 1.0;
 
-          playBlackHoleRumble(sfxVolumeRef.current);
+              playCelestialTierSound('gasgiant', sfxVolumeRef.current);
+              ripples.push(
+                { x, y, radius: p.size + 4, maxRadius: 150, alpha: 1.0, speed: 4.4, lineWidth: 3.2, color: '#ec4899' },
+                { x, y, radius: p.size + 2, maxRadius: 115, alpha: 0.85, speed: 3.5, lineWidth: 2.2, color: '#00f2fe' }
+              );
+            }
+          } else if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            p.nebulaHoverTimer = Math.max(0, p.nebulaHoverTimer - 32 * ts);
+          }
+        }
 
-          p.speed = Math.sign(p.speed || 1) * Math.min(0.05, Math.abs(p.speed) * (1 + 0.05 * ts));
-          p.radius -= 0.45 * ts;
-
-          if (Math.random() < 0.65) {
-            const curX = x;
-            const curY = y;
-            const toSingularityX = dynamicCenterX - curX;
-            const toSingularityY = dynamicCenterY - curY;
-            const toDist = Math.hypot(toSingularityX, toSingularityY) || 1;
-
-            breakupDebris.push({
-              x: curX,
-              y: curY,
-              vx: (toSingularityX / toDist) * (Math.random() * 2 + 1) + (Math.random() - 0.5) * 1.5,
-              vy: (toSingularityY / toDist) * (Math.random() * 2 + 1) + (Math.random() - 0.5) * 1.5,
-              alpha: p.alpha * 0.9,
-              size: Math.max(0.6, p.size * 0.5),
-              color: p.color,
-            });
+        // EARTH IN CONCAVE NEBULA FOR 3s -> Acquires slim ring that slowly dissipates over 2 minutes (120,000ms)
+        if (p.specialType === 'earth' && !p.isRedWhiteMoon) {
+          if (p.shieldTimerMs && p.shieldTimerMs > 0) {
+            p.shieldTimerMs = Math.max(0, p.shieldTimerMs - 16.67 * ts);
+          }
+          if (p.propellerTimerMs && p.propellerTimerMs > 0) {
+            p.propellerTimerMs = Math.max(0, p.propellerTimerMs - 16.67 * ts);
+          }
+          if (p.hasSlimRing && p.slimRingRemainingMs !== undefined) {
+            p.slimRingRemainingMs = Math.max(0, p.slimRingRemainingMs - 16.67 * ts);
+            if (p.slimRingRemainingMs <= 0) {
+              p.hasSlimRing = false;
+            }
           }
 
-          p.size = Math.max(0.3, p.size * Math.pow(0.95, ts));
-          p.alpha = Math.max(0.01, p.alpha * Math.pow(0.93, ts));
+          const curveBottomY = getConcaveBaseY(x);
+          if (y >= curveBottomY - 18) {
+            if (!p.hasSlimRing) {
+              p.nebulaHoverTimer = (p.nebulaHoverTimer || 0) + 16.67 * ts;
+              if (Math.random() < 0.35) {
+                sparks.push({
+                  x: x + (Math.random() - 0.5) * 18,
+                  y: y + (Math.random() - 0.5) * 18,
+                  vx: (Math.random() - 0.5) * 1.2,
+                  vy: -Math.random() * 1.8,
+                  alpha: 0.85,
+                  size: 1.3,
+                  color: Math.random() > 0.5 ? '#38bdf8' : '#f472b6',
+                });
+              }
+
+              if (p.nebulaHoverTimer >= 3000) {
+                p.hasSlimRing = true;
+                p.slimRingRemainingMs = 120000;
+                p.ringTilt = 0.36;
+                p.ringAngle = 0;
+                p.nebulaHoverTimer = 0;
+                p.pulseAnim = 1.0;
+
+                playCelestialTierSound('dock', sfxVolumeRef.current);
+                ripples.push({
+                  x,
+                  y,
+                  radius: p.size + 2,
+                  maxRadius: 96,
+                  alpha: 0.92,
+                  speed: 3.6,
+                  lineWidth: 2.0,
+                  color: '#38bdf8',
+                });
+                ripples.push({
+                  x,
+                  y,
+                  radius: p.size,
+                  maxRadius: 78,
+                  alpha: 0.82,
+                  speed: 3.0,
+                  lineWidth: 1.6,
+                  color: '#ec4899',
+                });
+              }
+            }
+          } else if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            p.nebulaHoverTimer = Math.max(0, p.nebulaHoverTimer - 32 * ts);
+          }
+        }
+
+        // DETACHED HOT RED MOON IN NEBULA: Cools back down to normal reddish-white Moon
+        if (p.specialType === 'earth' && p.isRedWhiteMoon && p.isHotRedMoon) {
+          const curveBottomY = getConcaveBaseY(x);
+          if (y >= curveBottomY - 18) {
+            p.nebulaHoverTimer = (p.nebulaHoverTimer || 0) + 16.67 * ts;
+            if (Math.random() < 0.35) {
+              sparks.push({
+                x: x + (Math.random() - 0.5) * 12,
+                y: y + (Math.random() - 0.5) * 12,
+                vx: (Math.random() - 0.5) * 1.1,
+                vy: -Math.random() * 1.6,
+                alpha: 0.85,
+                size: 1.25,
+                color: Math.random() > 0.5 ? '#38bdf8' : '#e0f2fe',
+              });
+            }
+            if (p.nebulaHoverTimer >= 2200) {
+              p.isHotRedMoon = false;
+              p.color = '#fff1f2';
+              p.nebulaHoverTimer = 0;
+              p.pulseAnim = 1.0;
+              playCelestialTierSound('dock', sfxVolumeRef.current);
+              ripples.push({
+                x,
+                y,
+                radius: p.size + 1,
+                maxRadius: 48,
+                alpha: 0.9,
+                speed: 3.0,
+                lineWidth: 1.8,
+                color: '#38bdf8',
+              });
+            }
+          } else if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            p.nebulaHoverTimer = Math.max(0, p.nebulaHoverTimer - 32 * ts);
+          }
+        }
+
+        // ICE PLANET IN NEBULA: Thaws into persistent white nebula dust
+        if (p.specialType === 'ice_planet' && !p.isHeld) {
+          const curveBottomY = getConcaveBaseY(x);
+          if (y >= curveBottomY - 18) {
+            p.nebulaHoverTimer = (p.nebulaHoverTimer || 0) + 16.67 * ts;
+            if (Math.random() < 0.42) {
+              sparks.push({
+                x: x + (Math.random() - 0.5) * 16,
+                y: y + (Math.random() - 0.5) * 16,
+                vx: (Math.random() - 0.5) * 1.4,
+                vy: -Math.random() * 2.0,
+                alpha: 0.9,
+                size: 1.4,
+                color: Math.random() > 0.35 ? '#ffffff' : '#e0f2fe',
+              });
+            }
+            if (p.nebulaHoverTimer >= 2200) {
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x,
+                y,
+                radius: p.size + 1,
+                maxRadius: 68,
+                alpha: 0.92,
+                speed: 3.6,
+                lineWidth: 2.0,
+                color: '#ffffff',
+              });
+              const baseNormX = Math.max(0.02, Math.min(0.98, x / Math.max(1, width)));
+              const relYFromCurve = Math.max(-28, Math.min(34, y - curveBottomY));
+              for (let w = 0; w < 32; w++) {
+                nebulaDustParticles.push({
+                  normX: Math.max(0.01, Math.min(0.99, baseNormX + (Math.random() - 0.5) * 0.085)),
+                  baseRelY: relYFromCurve + (Math.random() - 0.5) * 26,
+                  isCorner: false,
+                  x,
+                  y,
+                  ox: (Math.random() - 0.5) * 14,
+                  oy: (Math.random() - 0.5) * 10,
+                  vx: (Math.random() - 0.5) * 2.0,
+                  vy: -0.6 - Math.random() * 1.4,
+                  lastOutlineBounceTime: 0,
+                  color: w % 4 === 0 ? '#f8fafc' : '#ffffff',
+                  size: Math.random() * 2.1 + 0.85,
+                  alpha: Math.random() * 0.45 + 0.48,
+                  driftSpeed: Math.random() * 0.0012 + 0.0006,
+                  driftOffset: Math.random() * Math.PI * 2,
+                  eatenProgress: 0,
+                });
+              }
+              if (nebulaDustParticles.length > 680) {
+                nebulaDustParticles.splice(0, nebulaDustParticles.length - 680);
+              }
+              comets.splice(i, 1);
+              continue;
+            }
+          } else if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            p.nebulaHoverTimer = Math.max(0, p.nebulaHoverTimer - 32 * ts);
+          }
+        }
+
+        // SUN / RINGED SUN IN NEBULA: Slowly dims & shrinks into a less bright Dwarf Star over 10s+ (longer for larger suns)
+        if (p.specialType === 'sun' && !p.isDwarfStar && !p.isHeld) {
+          const curveBottomY = getConcaveBaseY(x);
+          const sunDurationMs = 10000 + Math.max(0, p.size - 10) * 1400;
+          if (y >= curveBottomY - 18) {
+            p.nebulaHoverTimer = (p.nebulaHoverTimer || 0) + 16.67 * ts;
+            p.dwarfProgress = Math.min(1, p.nebulaHoverTimer / sunDurationMs);
+            if (Math.random() < 0.35) {
+              sparks.push({
+                x: x + (Math.random() - 0.5) * (p.size * 1.6),
+                y: y + (Math.random() - 0.5) * (p.size * 1.6),
+                vx: (Math.random() - 0.5) * 1.2,
+                vy: -Math.random() * 1.6,
+                alpha: 0.85,
+                size: 1.3,
+                color: Math.random() > 0.4 ? '#fbbf24' : '#f97316',
+              });
+            }
+            if (p.nebulaHoverTimer >= sunDurationMs) {
+              p.isDwarfStar = true;
+              p.dwarfProgress = 1;
+              p.nebulaHoverTimer = 0;
+              p.size = Math.max(6.2, p.size * 0.62);
+              p.originalSize = p.size;
+              p.mass = Math.max(1.4, (p.mass || 2.2) * 0.65);
+              if (p.hasRings) {
+                p.ringRadius = Math.max(14, p.size * 1.9);
+              }
+              p.color = '#d97706';
+              p.pulseAnim = 1.0;
+              playCelestialTierSound('sun', sfxVolumeRef.current * 0.8);
+              ripples.push({
+                x,
+                y,
+                radius: p.size + 2,
+                maxRadius: 72,
+                alpha: 0.88,
+                speed: 3.2,
+                lineWidth: 2.0,
+                color: '#f59e0b',
+              });
+            }
+          } else if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            p.nebulaHoverTimer = Math.max(0, p.nebulaHoverTimer - 32 * ts);
+            p.dwarfProgress = Math.min(1, p.nebulaHoverTimer / sunDurationMs);
+          }
+        }
+
+        // HAWKING STAR IN NEBULA: Dissipates solar envelope to form a Super Mini Black Hole (slightly smaller mini black hole)
+        if (p.specialType === 'hawking_star' && !p.isHeld) {
+          const curveBottomY = getConcaveBaseY(x);
+          const hawkNebulaMs = 8000;
+          if (y >= curveBottomY - 18) {
+            p.nebulaHoverTimer = (p.nebulaHoverTimer || 0) + 16.67 * ts;
+            if (Math.random() < 0.42) {
+              sparks.push({
+                x: x + (Math.random() - 0.5) * 18,
+                y: y + (Math.random() - 0.5) * 18,
+                vx: (Math.random() - 0.5) * 1.5,
+                vy: -Math.random() * 2.0,
+                alpha: 0.9,
+                size: 1.4,
+                color: Math.random() > 0.45 ? '#00f2fe' : '#fbbf24',
+              });
+            }
+            if (p.nebulaHoverTimer >= hawkNebulaMs) {
+              p.specialType = 'blackhole';
+              p.isSuperMiniBlackHole = true;
+              p.hasViolentHawkingAura = false;
+              p.hasYellowDisk = false;
+              p.absorbedSunsForDisk = 0;
+              p.size = 5.4;
+              p.originalSize = 5.4;
+              p.mass = 2.0;
+              p.nebulaHoverTimer = 0;
+              p.color = '#00f2fe';
+              p.pulseAnim = 1.0;
+              playCelestialTierSound('blackhole', sfxVolumeRef.current);
+              ripples.push(
+                { x, y, radius: 6, maxRadius: 88, alpha: 0.95, speed: 4.0, lineWidth: 2.4, color: '#00f2fe' },
+                { x, y, radius: 4, maxRadius: 64, alpha: 0.86, speed: 3.2, lineWidth: 1.8, color: '#fbbf24' }
+              );
+              for (let sp = 0; sp < 16; sp++) {
+                const ang = (Math.PI * 2 * sp) / 16;
+                sparks.push({
+                  x,
+                  y,
+                  vx: Math.cos(ang) * (Math.random() * 2.4 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.4 + 0.8),
+                  alpha: 0.94,
+                  size: 1.5,
+                  color: sp % 2 === 0 ? '#fbbf24' : '#00f2fe',
+                });
+              }
+            }
+          } else if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            p.nebulaHoverTimer = Math.max(0, p.nebulaHoverTimer - 32 * ts);
+          }
+        }
+
+        // DETACHED MOON & BLACK HOLE: If too close, absorbed like normal; if touching outer zone, orbits Black Hole & tears apart over 30 seconds!
+        const preCenterDist = Math.hypot(x - dynamicCenterX, y - dynamicCenterY);
+        if (!p.isHeld && p.isRedWhiteMoon) {
+          if (preCenterDist > EVENT_HORIZON_R + p.size + 4 && (p.isTidalTearing || preCenterDist <= EVENT_HORIZON_R + 48 || p.radius < TIDAL_DISRUPTION_R + 14)) {
+            if (!p.isTidalTearing) {
+              p.isTidalTearing = true;
+              p.tidalTearProgress = 0;
+              p.isFlinging = false;
+              p.perturbX = 0;
+              p.perturbY = 0;
+              const mRx = (x - dynamicCenterX) / 1.2;
+              const mRy = (y - dynamicCenterY) / 0.7;
+              p.angle = Math.atan2(mRy, mRx) - vortexRotation;
+              p.radius = Math.max(EVENT_HORIZON_R + 12, Math.hypot(mRx, mRy));
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x,
+                y,
+                radius: p.size + 2,
+                maxRadius: 68,
+                alpha: 0.9,
+                speed: 3.2,
+                lineWidth: 1.8,
+                color: p.isHotRedMoon ? '#ef4444' : p.isWaterMoon ? '#38bdf8' : '#00f2fe',
+              });
+            }
+            p.tidalTearProgress = Math.min(1, (p.tidalTearProgress || 0) + (16.67 * ts) / 30000);
+            const tProg = p.tidalTearProgress;
+            p.speed = Math.sign(p.speed || 1) * (0.012 + tProg * 0.022);
+            p.radius = Math.max(EVENT_HORIZON_R + 4, p.radius - 0.028 * ts);
+            p.size = Math.max(0.8, p.originalSize * (1 - 0.65 * tProg));
+            p.alpha = tProg > 0.75 ? Math.max(0.01, 1 - (tProg - 0.75) / 0.25) : 1.0;
+
+            if (Math.random() < 0.25 + tProg * 0.45) {
+              const toCx = dynamicCenterX - x;
+              const toCy = dynamicCenterY - y;
+              const td = Math.hypot(toCx, toCy) || 1;
+              breakupDebris.push({
+                x,
+                y,
+                vx: (toCx / td) * (1.2 + Math.random() * 1.8) + (Math.random() - 0.5) * 1.0,
+                vy: (toCy / td) * (1.2 + Math.random() * 1.8) + (Math.random() - 0.5) * 1.0,
+                alpha: 0.85,
+                size: Math.max(0.6, p.size * 0.42),
+                color: p.isHotRedMoon
+                  ? '#ef4444'
+                  : p.isWaterMoon
+                    ? Math.random() > 0.4
+                      ? '#38bdf8'
+                      : '#7dd3fc'
+                    : Math.random() > 0.45
+                      ? '#ffe4e6'
+                      : '#f87171',
+              });
+            }
+            if (tProg >= 1) {
+              p.alpha = 0.01;
+            }
+          }
+        } else if (!p.isHeld && p.radius < TIDAL_DISRUPTION_R) {
+          // TIDAL DISRUPTION: Mini Black Holes stay intact & plunge rapidly into core; comets/planets spaghettify
+          if (p.specialType === 'blackhole') {
+            p.speed = Math.sign(p.speed || 1) * Math.min(0.06, Math.abs(p.speed || 0.001) * (1 + 0.06 * ts));
+            p.radius -= 0.75 * ts;
+            if (p.isFlinging && p.flingPosX !== undefined && p.flingPosY !== undefined) {
+              const toCx = dynamicCenterX - p.flingPosX;
+              const toCy = dynamicCenterY - p.flingPosY;
+              const cd = Math.hypot(toCx, toCy) || 1;
+              p.flingVx = (p.flingVx || 0) + (toCx / cd) * 0.45 * ts;
+              p.flingVy = (p.flingVy || 0) + (toCy / cd) * 0.45 * ts;
+            }
+          } else {
+            p.isBreakingApart = true;
+            p.destructionProgress += 0.035 * ts;
+
+            playBlackHoleRumble(sfxVolumeRef.current);
+
+            p.speed = Math.sign(p.speed || 1) * Math.min(0.05, Math.abs(p.speed) * (1 + 0.05 * ts));
+            p.radius -= 0.45 * ts;
+
+            if (Math.random() < 0.65) {
+              const curX = x;
+              const curY = y;
+              const toSingularityX = dynamicCenterX - curX;
+              const toSingularityY = dynamicCenterY - curY;
+              const toDist = Math.hypot(toSingularityX, toSingularityY) || 1;
+
+              breakupDebris.push({
+                x: curX,
+                y: curY,
+                vx: (toSingularityX / toDist) * (Math.random() * 2 + 1) + (Math.random() - 0.5) * 1.5,
+                vy: (toSingularityY / toDist) * (Math.random() * 2 + 1) + (Math.random() - 0.5) * 1.5,
+                alpha: p.alpha * 0.9,
+                size: Math.max(0.6, p.size * 0.5),
+                color: p.color,
+              });
+            }
+
+            p.size = Math.max(0.3, p.size * Math.pow(0.95, ts));
+            p.alpha = Math.max(0.01, p.alpha * Math.pow(0.93, ts));
+          }
         }
 
         // FULL CONSUMPTION / DIRECT COLLISION WITH CENTRAL VORTEX
         const distToCenter = Math.hypot(x - dynamicCenterX, y - dynamicCenterY);
-        const hitHorizon = !p.isHeld && (p.radius <= EVENT_HORIZON_R || distToCenter <= EVENT_HORIZON_R + 2 || p.alpha <= 0.02);
+        const hitHorizon = !p.isHeld && (p.radius <= EVENT_HORIZON_R || distToCenter <= EVENT_HORIZON_R + (p.isRedWhiteMoon ? p.size + 4 : 2) || p.alpha <= 0.02);
 
         if (hitHorizon) {
           // Special Bodies swallowed by central black hole: Properly scaled and bounded!
@@ -4114,7 +8449,70 @@ export default function App() {
                 alpha: 0.95,
                 speed: 3.8,
                 lineWidth: 2.2,
-                color: '#38bdf8',
+                color: p.isHotRedMoon ? '#ef4444' : '#38bdf8',
+              });
+              if (p.isRedWhiteMoon) {
+                const isWaterM = Boolean(p.isWaterMoon && !p.isHotRedMoon);
+                for (let sp = 0; sp < 14; sp++) {
+                  const ang = (Math.PI * 2 * sp) / 14;
+                  sparks.push({
+                    x,
+                    y,
+                    vx: Math.cos(ang) * (Math.random() * 2.2 + 0.8),
+                    vy: Math.sin(ang) * (Math.random() * 2.2 + 0.8),
+                    alpha: 0.92,
+                    size: 1.5,
+                    color: p.isHotRedMoon
+                      ? sp % 2 === 0
+                        ? '#dc2626'
+                        : '#f97316'
+                      : isWaterM
+                        ? sp % 2 === 0
+                          ? '#38bdf8'
+                          : '#7dd3fc'
+                        : sp % 2 === 0
+                          ? '#ffe4e6'
+                          : '#00f2fe',
+                  });
+                }
+                if (p.isHotRedMoon || isWaterM) {
+                  for (let db = 0; db < 8; db++) {
+                    const ang = (Math.PI * 2 * db) / 8;
+                    breakupDebris.push({
+                      x,
+                      y,
+                      vx: Math.cos(ang) * (1.5 + Math.random() * 2.8),
+                      vy: Math.sin(ang) * (1.5 + Math.random() * 2.8),
+                      alpha: 0.94,
+                      size: Math.random() * 1.8 + 1.0,
+                      color: p.isHotRedMoon
+                        ? db % 3 === 0
+                          ? '#dc2626'
+                          : db % 3 === 1
+                            ? '#ef4444'
+                            : '#f97316'
+                        : db % 3 === 0
+                          ? '#0ea5e9'
+                          : db % 3 === 1
+                            ? '#38bdf8'
+                            : '#7dd3fc',
+                    });
+                  }
+                }
+              }
+            } else if (p.specialType === 'ice_planet') {
+              centralAuraScaleBonus += 1.6;
+              centralAuraShakeBonus += 0.8;
+              playCelestialTierSound('absorb', sfxVolumeRef.current);
+              ripples.push({
+                x: dynamicCenterX,
+                y: dynamicCenterY,
+                radius: 8,
+                maxRadius: 96,
+                alpha: 0.92,
+                speed: 3.6,
+                lineWidth: 2.0,
+                color: '#bae6fd',
               });
             } else if (p.specialType === 'red_planet') {
               centralAuraScaleBonus += 3.0;
@@ -4282,26 +8680,252 @@ export default function App() {
 
         // B. SPECIAL CELESTIAL BODY RENDERING
         if (p.specialType === 'earth') {
-          // Earth: Ocean blue sphere + green landmass continents + atmosphere halo
-          const tailAngle = p.angle + vortexRotation - p.speed * 4;
-          const tailX = dynamicCenterX + p.perturbX + Math.cos(tailAngle) * (p.radius + 1.2) * 1.2;
-          const tailY = dynamicCenterY + p.perturbY + Math.sin(tailAngle) * (p.radius + 0.7) * 0.7;
+          // Detached Reddish-White Moon (+ optional moon rings, water seas & hot-red state)
+          if (p.isRedWhiteMoon) {
+            const mRingR = p.size * 1.95;
+            const mGrazeFade = p.ringGrazeTimerMs ? Math.min(1, p.ringGrazeTimerMs / 900) : 0;
+            const mGrazeAng = p.ringGrazeAngle ?? 0;
+            if (p.hasMoonRing) {
+              ctx.save();
+              ctx.translate(x, y);
+              ctx.rotate(-0.35);
+              ctx.beginPath();
+              ctx.ellipse(0, 0, mRingR, mRingR * 0.42, 0, Math.PI, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(236, 72, 153, 0.48)';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.ellipse(0, 0, mRingR * 0.86, mRingR * 0.86 * 0.42, 0, Math.PI, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(0, 242, 254, 0.42)';
+              ctx.lineWidth = 0.9;
+              ctx.stroke();
+              if (mGrazeFade > 0.02 && Math.sin(mGrazeAng) < 0) {
+                ctx.beginPath();
+                ctx.ellipse(0, 0, mRingR * 0.93, mRingR * 0.93 * 0.42, 0, mGrazeAng - 0.34, mGrazeAng + 0.34);
+                ctx.strokeStyle = `rgba(0, 0, 0, ${0.65 * mGrazeFade})`;
+                ctx.lineWidth = 3.2;
+                ctx.stroke();
+              }
+              if (p.ringDust && p.ringDust.length > 0) {
+                for (let rd = 0; rd < p.ringDust.length; rd++) {
+                  const dSpec = p.ringDust[rd];
+                  if (Math.sin(dSpec.angle) < 0) {
+                    const fade = Math.min(1, dSpec.remainingMs / 15000);
+                    ctx.globalAlpha = fade * vortexRevealAlpha;
+                    drawGlowDot(
+                      Math.cos(dSpec.angle) * mRingR * dSpec.radiusRatio,
+                      Math.sin(dSpec.angle) * mRingR * 0.42 * dSpec.radiusRatio,
+                      dSpec.size * 0.8,
+                      dSpec.color,
+                      dSpec.color,
+                      3
+                    );
+                  }
+                }
+                ctx.globalAlpha = vortexRevealAlpha;
+              }
+              ctx.restore();
+            }
 
-          ctx.beginPath();
-          ctx.moveTo(tailX, tailY);
-          ctx.lineTo(x, y);
-          ctx.strokeStyle = '#38bdf8';
-          ctx.globalAlpha = 0.5 * vortexRevealAlpha;
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-          ctx.globalAlpha = vortexRevealAlpha;
+            ctx.beginPath();
+            ctx.arc(x, y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = p.isHotRedMoon ? '#fca5a5' : p.isWaterMoon ? '#e0f2fe' : '#fff1f2';
+            ctx.shadowBlur = p.isHotRedMoon ? 11 : p.isWaterMoon ? 10 : 8;
+            ctx.shadowColor = p.isHotRedMoon ? '#f97316' : p.isWaterMoon ? '#38bdf8' : '#f87171';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x - p.size * 0.25, y - p.size * 0.15, p.size * 0.45, 0, Math.PI * 2);
+            ctx.fillStyle = p.isHotRedMoon ? 'rgba(220, 38, 38, 0.85)' : 'rgba(239, 68, 68, 0.6)';
+            ctx.fill();
+            if (p.isWaterMoon) {
+              ctx.fillStyle = 'rgba(14, 165, 233, 0.88)';
+              ctx.beginPath();
+              ctx.arc(x + p.size * 0.22, y + p.size * 0.18, p.size * 0.42, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(x - p.size * 0.08, y - p.size * 0.34, p.size * 0.28, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.shadowBlur = 0;
 
-          // Atmospheric cyan glow
+            if (p.hasMoonRing) {
+              ctx.save();
+              ctx.translate(x, y);
+              ctx.rotate(-0.35);
+              ctx.beginPath();
+              ctx.ellipse(0, 0, mRingR, mRingR * 0.42, 0, 0, Math.PI);
+              ctx.strokeStyle = 'rgba(236, 72, 153, 0.88)';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.ellipse(0, 0, mRingR * 0.86, mRingR * 0.86 * 0.42, 0, 0, Math.PI);
+              ctx.strokeStyle = 'rgba(0, 242, 254, 0.82)';
+              ctx.lineWidth = 0.9;
+              ctx.stroke();
+              if (mGrazeFade > 0.02 && Math.sin(mGrazeAng) >= 0) {
+                ctx.beginPath();
+                ctx.ellipse(0, 0, mRingR * 0.93, mRingR * 0.93 * 0.42, 0, mGrazeAng - 0.34, mGrazeAng + 0.34);
+                ctx.strokeStyle = `rgba(0, 0, 0, ${0.7 * mGrazeFade})`;
+                ctx.lineWidth = 3.2;
+                ctx.stroke();
+              }
+              if (p.ringDust && p.ringDust.length > 0) {
+                for (let rd = 0; rd < p.ringDust.length; rd++) {
+                  const dSpec = p.ringDust[rd];
+                  if (Math.sin(dSpec.angle) >= 0) {
+                    const fade = Math.min(1, dSpec.remainingMs / 15000);
+                    ctx.globalAlpha = fade * vortexRevealAlpha;
+                    drawGlowDot(
+                      Math.cos(dSpec.angle) * mRingR * dSpec.radiusRatio,
+                      Math.sin(dSpec.angle) * mRingR * 0.42 * dSpec.radiusRatio,
+                      dSpec.size * 0.85,
+                      dSpec.color,
+                      dSpec.color,
+                      4
+                    );
+                  }
+                }
+                ctx.globalAlpha = vortexRevealAlpha;
+              }
+              ctx.restore();
+            }
+
+            if (p.isHotRedMoon && p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+              const coolProg = Math.min(1, p.nebulaHoverTimer / 2200);
+              ctx.beginPath();
+              ctx.arc(x, y, p.size + 3.2, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * coolProg);
+              ctx.strokeStyle = '#38bdf8';
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            }
+            continue;
+          }
+
+          // Earth: Ocean blue sphere + green landmass continents + atmosphere halo (+ optional slim dissipating ring)
+          if (!p.isHeld) {
+            let tailX = x;
+            let tailY = y;
+            if (p.isFlinging) {
+              tailX = x - (p.flingVx || 0) * 3.2;
+              tailY = y - (p.flingVy || 0) * 3.2;
+            } else {
+              const tailAngle = p.angle + vortexRotation - p.speed * 4;
+              tailX = dynamicCenterX + p.perturbX + Math.cos(tailAngle) * (p.radius + 1.2) * 1.2;
+              tailY = dynamicCenterY + p.perturbY + Math.sin(tailAngle) * (p.radius + 0.7) * 0.7;
+            }
+            if (Math.hypot(x - tailX, y - tailY) > 0.5) {
+              ctx.beginPath();
+              ctx.moveTo(tailX, tailY);
+              ctx.lineTo(x, y);
+              ctx.strokeStyle = '#38bdf8';
+              ctx.globalAlpha = 0.5 * vortexRevealAlpha;
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+          }
+
+          const slimFade = p.hasSlimRing ? Math.max(0, Math.min(1, (p.slimRingRemainingMs || 0) / 120000)) : 0;
+          const slimRingR = p.size * 1.82;
+          const slimTilt = p.ringTilt || 0.36;
+          const lameRingR = p.size * 1.62;
+          const eGrazeFade = p.ringGrazeTimerMs ? Math.min(1, p.ringGrazeTimerMs / 900) : 0;
+          const eGrazeAng = p.ringGrazeAngle ?? 0;
+
+          // Back half of lame rings (from passing through a Super Gas Giant)
+          if (p.hasLameRings) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(0.24);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, lameRingR, lameRingR * 0.28, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, lameRingR * 0.84, lameRingR * 0.84 * 0.28, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(214, 211, 209, 0.24)';
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+            if (!p.hasSlimRing && eGrazeFade > 0.02 && Math.sin(eGrazeAng) < 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, lameRingR * 0.92, lameRingR * 0.92 * 0.28, 0, eGrazeAng - 0.34, eGrazeAng + 0.34);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.65 * eGrazeFade})`;
+              ctx.lineWidth = 3.6;
+              ctx.stroke();
+            }
+            if (!p.hasSlimRing && p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) < 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * lameRingR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * lameRingR * 0.28 * dSpec.radiusRatio,
+                    dSpec.size * 0.85,
+                    dSpec.color,
+                    dSpec.color,
+                    3
+                  );
+                }
+              }
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+            ctx.restore();
+          }
+
+          // Back half of slim ring (behind Earth)
+          if (p.hasSlimRing && slimFade > 0.01) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.3);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, slimRingR, slimRingR * slimTilt, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = `rgba(103, 232, 249, ${0.42 * slimFade})`;
+            ctx.lineWidth = 1.35 * (0.4 + 0.6 * slimFade);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, slimRingR * 0.92, slimRingR * 0.92 * slimTilt, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = `rgba(244, 114, 182, ${0.28 * slimFade})`;
+            ctx.lineWidth = 0.9 * (0.4 + 0.6 * slimFade);
+            ctx.stroke();
+            if (eGrazeFade > 0.02 && Math.sin(eGrazeAng) < 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, slimRingR * 0.96, slimRingR * 0.96 * slimTilt, 0, eGrazeAng - 0.34, eGrazeAng + 0.34);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.65 * eGrazeFade})`;
+              ctx.lineWidth = 3.4;
+              ctx.stroke();
+            }
+            if (p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) < 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * slimRingR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * slimRingR * slimTilt * dSpec.radiusRatio,
+                    dSpec.size * 0.85,
+                    dSpec.color,
+                    dSpec.color,
+                    3
+                  );
+                }
+              }
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+            ctx.restore();
+          }
+
+          // Atmospheric cyan glow (cooler pale frost glow if touched by Ice Planet)
+          const frostT = Math.min(1, p.frostLevel || 0);
           ctx.beginPath();
           ctx.arc(x, y, p.size + 1.4, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.fillStyle = frostT > 0 ? `rgba(224, 242, 254, ${0.32 + 0.25 * frostT})` : 'rgba(56, 189, 248, 0.35)';
           ctx.shadowBlur = 12;
-          ctx.shadowColor = '#0284c7';
+          ctx.shadowColor = frostT > 0 ? '#bae6fd' : '#0284c7';
           ctx.fill();
 
           // Ocean Blue body
@@ -4319,11 +8943,234 @@ export default function App() {
           ctx.arc(x + p.size * 0.25, y + p.size * 0.2, p.size * 0.36, 0, Math.PI * 2);
           ctx.fill();
 
+          // Slightly White Earth frost glaze + white frost dust orbiting around Earth
+          if (frostT > 0) {
+            ctx.beginPath();
+            ctx.arc(x, y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(248, 250, 252, ${0.26 + 0.24 * frostT})`;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x, y, p.size - 0.5, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${0.42 * frostT})`;
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
+          if (p.frostDust && p.frostDust.length > 0) {
+            ctx.shadowBlur = 0;
+            for (let fd = 0; fd < p.frostDust.length; fd++) {
+              const fSpec = p.frostDust[fd];
+              const fx = x + Math.cos(fSpec.angle) * p.size * fSpec.distRatio;
+              const fy = y + Math.sin(fSpec.angle) * p.size * fSpec.distRatio;
+              drawGlowDot(fx, fy, fSpec.size, '#ffffff', '#e0f2fe', 3);
+            }
+          }
+
           // Translucent cloud swirls
           ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
           ctx.beginPath();
           ctx.arc(x + p.size * 0.1, y - p.size * 0.28, p.size * 0.24, 0, Math.PI * 2);
           ctx.fill();
+
+          // Front half of lame rings
+          if (p.hasLameRings) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(0.24);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, lameRingR, lameRingR * 0.28, 0, 0, Math.PI);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.56)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, lameRingR * 0.84, lameRingR * 0.84 * 0.28, 0, 0, Math.PI);
+            ctx.strokeStyle = 'rgba(214, 211, 209, 0.38)';
+            ctx.lineWidth = 0.85;
+            ctx.stroke();
+            if (!p.hasSlimRing && eGrazeFade > 0.02 && Math.sin(eGrazeAng) >= 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, lameRingR * 0.92, lameRingR * 0.92 * 0.28, 0, eGrazeAng - 0.34, eGrazeAng + 0.34);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.7 * eGrazeFade})`;
+              ctx.lineWidth = 3.6;
+              ctx.stroke();
+            }
+            if (!p.hasSlimRing && p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) >= 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * lameRingR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * lameRingR * 0.28 * dSpec.radiusRatio,
+                    dSpec.size * 0.9,
+                    dSpec.color,
+                    dSpec.color,
+                    4
+                  );
+                }
+              }
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+            ctx.restore();
+          }
+
+          // Front half of slim ring (in front of Earth, slowly dissipating over 2 minutes)
+          if (p.hasSlimRing && slimFade > 0.01) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.3);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, slimRingR, slimRingR * slimTilt, 0, 0, Math.PI);
+            ctx.strokeStyle = `rgba(103, 232, 249, ${0.78 * slimFade})`;
+            ctx.lineWidth = 1.55 * (0.4 + 0.6 * slimFade);
+            ctx.shadowBlur = 5 * slimFade;
+            ctx.shadowColor = '#38bdf8';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, slimRingR * 0.92, slimRingR * 0.92 * slimTilt, 0, 0, Math.PI);
+            ctx.strokeStyle = `rgba(244, 114, 182, ${0.52 * slimFade})`;
+            ctx.lineWidth = 0.95 * (0.4 + 0.6 * slimFade);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            if (eGrazeFade > 0.02 && Math.sin(eGrazeAng) >= 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, slimRingR * 0.96, slimRingR * 0.96 * slimTilt, 0, eGrazeAng - 0.34, eGrazeAng + 0.34);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.72 * eGrazeFade})`;
+              ctx.lineWidth = 3.4;
+              ctx.stroke();
+            }
+
+            const ringRot = p.ringAngle || 0;
+            for (let b = 0; b < 3; b++) {
+              const beadAng = ringRot + (Math.PI * 2 * b) / 3;
+              if (Math.sin(beadAng) >= 0) {
+                const bx = Math.cos(beadAng) * slimRingR * 0.96;
+                const by = Math.sin(beadAng) * slimRingR * slimTilt * 0.96;
+                ctx.globalAlpha = slimFade * vortexRevealAlpha;
+                drawGlowDot(bx, by, 1.0, b % 2 === 0 ? '#e0f2fe' : '#f472b6', '#38bdf8', 4);
+              }
+            }
+            if (p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) >= 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * slimRingR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * slimRingR * slimTilt * dSpec.radiusRatio,
+                    dSpec.size * 0.9,
+                    dSpec.color,
+                    dSpec.color,
+                    4
+                  );
+                }
+              }
+            }
+            ctx.restore();
+            ctx.globalAlpha = vortexRevealAlpha;
+          }
+
+          // Very subtle radio-signal aura for Large Living Earths
+          if (p.isLivingEarth) {
+            ctx.shadowBlur = 0;
+            for (let rw = 0; rw < 2; rw++) {
+              const phase = (now * 0.00055 + rw * 0.5) % 1;
+              const waveR = p.size + 2.2 + phase * 6.5;
+              const waveAlpha = (1 - phase) * 0.34;
+              ctx.beginPath();
+              ctx.arc(x, y, waveR, 0, Math.PI * 2);
+              ctx.strokeStyle = `rgba(103, 232, 249, ${waveAlpha})`;
+              ctx.lineWidth = 0.85;
+              ctx.stroke();
+            }
+
+            // Protective forcefield shield when avoiding another Large Living Earth
+            if (p.shieldTimerMs && p.shieldTimerMs > 0) {
+              const sAlpha = Math.min(1, p.shieldTimerMs / 450);
+              const sR = p.size + 6.5 + Math.sin(now * 0.025) * 0.9;
+              ctx.beginPath();
+              ctx.arc(x, y, sR, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(56, 189, 248, ${0.14 * sAlpha})`;
+              ctx.fill();
+              ctx.strokeStyle = `rgba(103, 232, 249, ${0.85 * sAlpha})`;
+              ctx.lineWidth = 1.6;
+              ctx.shadowBlur = 10;
+              ctx.shadowColor = '#00f2fe';
+              ctx.stroke();
+              ctx.shadowBlur = 0;
+            }
+
+            // Planetary propellers deployed right before Sun / Hawking Star / Black Hole collision!
+            if (p.propellerTimerMs && p.propellerTimerMs > 0) {
+              const propAlpha = Math.min(1, p.propellerTimerMs / 350);
+              const spin = now * 0.055;
+              const bladeW = 5.4;
+              ctx.save();
+              ctx.translate(x, y);
+              ctx.rotate(p.propellerAngle || 0);
+              ctx.globalAlpha = propAlpha * vortexRevealAlpha;
+
+              const mountX = -p.size * 0.55;
+              const sideOffsets = [-p.size * 1.12, p.size * 1.12];
+              for (let sIdx = 0; sIdx < 2; sIdx++) {
+                const mountY = sideOffsets[sIdx];
+                // Strut boom
+                ctx.beginPath();
+                ctx.moveTo(mountX + 2.5, sIdx === 0 ? -p.size * 0.72 : p.size * 0.72);
+                ctx.lineTo(mountX, mountY);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1.7;
+                ctx.stroke();
+
+                // Nacelle pod
+                ctx.beginPath();
+                ctx.arc(mountX, mountY, 1.9, 0, Math.PI * 2);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fill();
+
+                // Spinning dual planetary propeller blades
+                const osc = Math.cos(spin + sIdx * 1.1);
+                ctx.beginPath();
+                ctx.moveTo(mountX - 1.2, mountY - bladeW * osc);
+                ctx.lineTo(mountX - 1.2, mountY + bladeW * osc);
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                // Motion blur rotor disc
+                ctx.beginPath();
+                ctx.ellipse(mountX - 1.4, mountY, 1.4, bladeW * 0.95, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+                ctx.lineWidth = 1.0;
+                ctx.stroke();
+
+                // Thrust wash lines
+                ctx.beginPath();
+                ctx.moveTo(mountX - 2.6, mountY);
+                ctx.lineTo(mountX - 8.5 - Math.random() * 3.5, mountY);
+                ctx.strokeStyle = 'rgba(0, 242, 254, 0.78)';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+              }
+
+              ctx.restore();
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+          }
+
+          if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0 && !p.hasSlimRing) {
+            const charge = Math.min(1, p.nebulaHoverTimer / 3000);
+            ctx.beginPath();
+            ctx.arc(x, y, p.size + 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * charge);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.6;
+            ctx.shadowBlur = 7;
+            ctx.shadowColor = '#ec4899';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
 
           // Absorption expansion pulse
           if (p.pulseAnim && p.pulseAnim > 0) {
@@ -4338,7 +9185,7 @@ export default function App() {
           continue;
         }
 
-        // Red Planet Rendering (cached sphere sprite + dynamic pulse/charge rings)
+        // Red Planet Rendering (cached sphere sprite + terraforming blue/green evolution + pulse/charge rings)
         if (p.specialType === 'red_planet') {
           const redSprite = getRedPlanetSprite(p.size);
           ctx.drawImage(
@@ -4348,6 +9195,64 @@ export default function App() {
             redSprite.dim,
             redSprite.dim
           );
+
+          const blueT = Math.min(1, (p.terraformBlueProgress || 0) + (p.terraformBlueBoost || 0) * 0.85);
+          const greenT = p.terraformGreenProgress || 0;
+
+          if (blueT > 0 || greenT > 0) {
+            // Subtle sky/ocean atmosphere tint as Red Planet cools & shifts bluer over 30s (intensified by Ice Planet boost)
+            const skyAlpha = Math.min(0.55, blueT * 0.34 + greenT * 0.35);
+            ctx.beginPath();
+            ctx.arc(x, y, p.size + 1.3, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(56, 189, 248, ${skyAlpha})`;
+            ctx.fill();
+
+            // Gradual blue-tint shift across planet surface
+            ctx.beginPath();
+            ctx.arc(x, y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(14, 165, 233, ${Math.min(0.95, blueT * 0.36 + greenT * 0.66)})`;
+            ctx.fill();
+
+            // Over 60s after colonizer ship returns, oceans & green continents bloom into Large Living Earth
+            if (greenT > 0) {
+              ctx.fillStyle = `rgba(34, 197, 94, ${Math.min(0.95, greenT)})`;
+              ctx.beginPath();
+              ctx.arc(x - p.size * 0.28, y - p.size * 0.15, p.size * 0.42 * greenT, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(x + p.size * 0.25, y + p.size * 0.2, p.size * 0.36 * greenT, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = `rgba(255, 255, 255, ${0.45 * greenT})`;
+              ctx.beginPath();
+              ctx.arc(x + p.size * 0.1, y - p.size * 0.28, p.size * 0.24 * greenT, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          const coolT = p.coolToEarthProgress || 0;
+          if (coolT > 0) {
+            ctx.beginPath();
+            ctx.arc(x, y, p.size + 1.2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(186, 230, 253, ${Math.min(0.42, coolT * 0.4)})`;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(x, y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(2, 132, 199, ${Math.min(0.92, coolT * 0.92)})`;
+            ctx.fill();
+
+            if (coolT > 0.35) {
+              const landFade = (coolT - 0.35) / 0.65;
+              ctx.fillStyle = `rgba(34, 197, 94, ${Math.min(0.9, landFade)})`;
+              ctx.beginPath();
+              ctx.arc(x - p.size * 0.28, y - p.size * 0.15, p.size * 0.4 * landFade, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(x + p.size * 0.24, y + p.size * 0.18, p.size * 0.34 * landFade, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
 
           if (p.pulseAnim && p.pulseAnim > 0) {
             ctx.beginPath();
@@ -4372,43 +9277,222 @@ export default function App() {
           continue;
         }
 
-        // GAS GIANT OVERHAUL: LOOKS LIKE JUPITER WITH ACTUALLY MOVING NEBULA-COLORED RINGS!
+        // Ice Planet Rendering (small cold crystalline frost sphere)
+        if (p.specialType === 'ice_planet') {
+          const iceSprite = getIcePlanetSprite(p.size);
+          ctx.drawImage(
+            iceSprite.canvas,
+            x - iceSprite.half,
+            y - iceSprite.half,
+            iceSprite.dim,
+            iceSprite.dim
+          );
+          if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            const charge = Math.min(1, p.nebulaHoverTimer / 2200);
+            ctx.beginPath();
+            ctx.arc(x, y, p.size + 3.6, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * charge);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.shadowBlur = 7;
+            ctx.shadowColor = '#bae6fd';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+          if (p.pulseAnim && p.pulseAnim > 0) {
+            ctx.beginPath();
+            ctx.arc(x, y, p.size * (1 + (1 - p.pulseAnim) * 0.9), 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(186, 230, 253, ${p.pulseAnim * 0.85})`;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            p.pulseAnim = Math.max(0, p.pulseAnim - 0.04);
+          }
+          continue;
+        }
+
+        // GAS GIANT & SUPER GAS GIANT OVERHAUL
         if (p.specialType === 'gas_giant') {
-          const ringR = p.ringRadius || 27;
+          const ringR = p.ringRadius || Math.max(27, p.size * 1.9);
           const ringTilt = p.ringTilt || 0.42;
           const ringRot = p.ringAngle || 0;
+          const hasVisibleRings = !p.hasNoRings;
 
-          // 1. Back ring half (behind planet) with nebula colors (fuchsia, purple, cyan)
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(-0.35);
-
-          ctx.beginPath();
-          ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, Math.PI, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(236, 72, 153, 0.4)';
-          ctx.lineWidth = 4.2;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.ellipse(0, 0, ringR * 0.88, ringR * 0.88 * ringTilt, 0, Math.PI, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(0, 242, 254, 0.35)';
-          ctx.lineWidth = 2.0;
-          ctx.stroke();
-
-          for (let b = 0; b < 6; b++) {
-            const beadAng = ringRot + (Math.PI * 2 * b) / 6;
-            const cosA = Math.cos(beadAng);
-            const sinA = Math.sin(beadAng);
-            if (sinA < 0) {
-              const bx = cosA * ringR * 0.94;
-              const by = sinA * ringR * ringTilt * 0.94;
-              drawGlowDot(bx, by, 1.4, b % 2 === 0 ? '#f472b6' : '#38bdf8', '#ec4899', 4);
-            }
+          const moons = p.moons || [];
+          if (p.ringGrazeTimerMs && p.ringGrazeTimerMs > 0) {
+            p.ringGrazeTimerMs = Math.max(0, p.ringGrazeTimerMs - 16.67 * ts);
           }
-          ctx.restore();
+          const grazeFade = p.ringGrazeTimerMs ? Math.min(1, p.ringGrazeTimerMs / 900) : 0;
+          const grazeAng = p.ringGrazeAngle ?? 0;
 
-          // 2. Cached Jupiter sphere with stratified belts & red hexagonal storm mark
-          const gasSprite = getGasGiantSprite(p.size);
+          // 0. Back reddish-white moons (when behind Gas Giant)
+          if (moons.length > 0) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.35);
+            for (let m = 0; m < moons.length; m++) {
+              const moon = moons[m];
+              if (Math.sin(moon.angle) < 0) {
+                const mx = Math.cos(moon.angle) * ringR * moon.distRatio;
+                const my = Math.sin(moon.angle) * ringR * ringTilt * moon.distRatio;
+                const mr = moon.size * 1.9;
+                const moonGrazeFade = moon.ringGrazeTimerMs ? Math.min(1, moon.ringGrazeTimerMs / 900) : 0;
+                const moonGrazeAng = moon.ringGrazeAngle ?? 0;
+                if (moon.hasRing) {
+                  ctx.beginPath();
+                  ctx.ellipse(mx, my, mr, mr * 0.42, 0, Math.PI, Math.PI * 2);
+                  ctx.strokeStyle = 'rgba(236, 72, 153, 0.5)';
+                  ctx.lineWidth = 1.4;
+                  ctx.stroke();
+                  if (moonGrazeFade > 0.02 && Math.sin(moonGrazeAng) < 0) {
+                    ctx.beginPath();
+                    ctx.ellipse(mx, my, mr * 0.95, mr * 0.95 * 0.42, 0, moonGrazeAng - 0.35, moonGrazeAng + 0.35);
+                    ctx.strokeStyle = `rgba(0, 0, 0, ${0.65 * moonGrazeFade})`;
+                    ctx.lineWidth = 2.8;
+                    ctx.stroke();
+                  }
+                  if (moon.ringDust && moon.ringDust.length > 0) {
+                    for (let rd = 0; rd < moon.ringDust.length; rd++) {
+                      const dSpec = moon.ringDust[rd];
+                      if (Math.sin(dSpec.angle) < 0) {
+                        const fade = Math.min(1, dSpec.remainingMs / 15000);
+                        ctx.globalAlpha = fade * vortexRevealAlpha;
+                        drawGlowDot(
+                          mx + Math.cos(dSpec.angle) * mr * dSpec.radiusRatio,
+                          my + Math.sin(dSpec.angle) * mr * 0.42 * dSpec.radiusRatio,
+                          dSpec.size * 0.72,
+                          dSpec.color,
+                          dSpec.color,
+                          3
+                        );
+                      }
+                    }
+                    ctx.globalAlpha = vortexRevealAlpha;
+                  }
+                }
+                ctx.beginPath();
+                ctx.arc(mx, my, moon.size, 0, Math.PI * 2);
+                ctx.fillStyle = moon.isHotRed ? '#fca5a5' : moon.hasWater ? '#e0f2fe' : '#ffe4e6';
+                ctx.shadowBlur = moon.isHotRed ? 10 : moon.hasWater ? 9 : 6;
+                ctx.shadowColor = moon.isHotRed ? '#f97316' : moon.hasWater ? '#38bdf8' : '#f87171';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(mx - moon.size * 0.25, my - moon.size * 0.15, moon.size * 0.45, 0, Math.PI * 2);
+                ctx.fillStyle = moon.isHotRed ? 'rgba(220, 38, 38, 0.85)' : 'rgba(239, 68, 68, 0.55)';
+                ctx.fill();
+                if (moon.hasWater) {
+                  ctx.fillStyle = 'rgba(14, 165, 233, 0.88)';
+                  ctx.beginPath();
+                  ctx.arc(mx + moon.size * 0.22, my + moon.size * 0.18, moon.size * 0.42, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+                if (moon.hasRing) {
+                  ctx.shadowBlur = 0;
+                  ctx.beginPath();
+                  ctx.ellipse(mx, my, mr, mr * 0.42, 0, 0, Math.PI);
+                  ctx.strokeStyle = 'rgba(236, 72, 153, 0.85)';
+                  ctx.lineWidth = 1.4;
+                  ctx.stroke();
+                  if (moonGrazeFade > 0.02 && Math.sin(moonGrazeAng) >= 0) {
+                    ctx.beginPath();
+                    ctx.ellipse(mx, my, mr * 0.95, mr * 0.95 * 0.42, 0, moonGrazeAng - 0.35, moonGrazeAng + 0.35);
+                    ctx.strokeStyle = `rgba(0, 0, 0, ${0.7 * moonGrazeFade})`;
+                    ctx.lineWidth = 2.8;
+                    ctx.stroke();
+                  }
+                  if (moon.ringDust && moon.ringDust.length > 0) {
+                    for (let rd = 0; rd < moon.ringDust.length; rd++) {
+                      const dSpec = moon.ringDust[rd];
+                      if (Math.sin(dSpec.angle) >= 0) {
+                        const fade = Math.min(1, dSpec.remainingMs / 15000);
+                        ctx.globalAlpha = fade * vortexRevealAlpha;
+                        drawGlowDot(
+                          mx + Math.cos(dSpec.angle) * mr * dSpec.radiusRatio,
+                          my + Math.sin(dSpec.angle) * mr * 0.42 * dSpec.radiusRatio,
+                          dSpec.size * 0.78,
+                          dSpec.color,
+                          dSpec.color,
+                          3
+                        );
+                      }
+                    }
+                    ctx.globalAlpha = vortexRevealAlpha;
+                  }
+                }
+              }
+            }
+            ctx.restore();
+            ctx.shadowBlur = 0;
+          }
+
+          // 1. Back ring half (behind planet) with nebula colors
+          if (hasVisibleRings) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.35);
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(236, 72, 153, 0.4)';
+            ctx.lineWidth = 4.2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ringR * 0.88, ringR * 0.88 * ringTilt, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(0, 242, 254, 0.35)';
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+
+            if (grazeFade > 0.02 && Math.sin(grazeAng) < 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, ringR * 0.94, ringR * 0.94 * ringTilt, 0, grazeAng - 0.32, grazeAng + 0.32);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.58 * grazeFade})`;
+              ctx.lineWidth = 6.2;
+              ctx.stroke();
+              for (let gd = -1; gd <= 1; gd += 2) {
+                const ga = grazeAng + gd * 0.18;
+                drawGlowDot(
+                  Math.cos(ga) * ringR * (1.03 + gd * 0.04),
+                  Math.sin(ga) * ringR * ringTilt * (1.03 + gd * 0.04),
+                  1.1,
+                  '#f472b6',
+                  '#ec4899',
+                  3
+                );
+              }
+            }
+
+            for (let b = 0; b < 6; b++) {
+              const beadAng = ringRot + (Math.PI * 2 * b) / 6;
+              const cosA = Math.cos(beadAng);
+              const sinA = Math.sin(beadAng);
+              if (sinA < 0) {
+                const bx = cosA * ringR * 0.94;
+                const by = sinA * ringR * ringTilt * 0.94;
+                drawGlowDot(bx, by, 1.4, b % 2 === 0 ? '#f472b6' : '#38bdf8', '#ec4899', 4);
+              }
+            }
+            if (p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) < 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * ringR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * ringR * ringTilt * dSpec.radiusRatio,
+                    dSpec.size,
+                    dSpec.color,
+                    dSpec.color,
+                    3
+                  );
+                }
+              }
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+            ctx.restore();
+          }
+
+          // 2. Cached Gas Giant / Super Gas Giant sphere sprite (+ tiny white Ice Planet craters if hit)
+          const gasSprite = p.isSuperGasGiant ? getSuperGasGiantSprite(p.size) : getGasGiantSprite(p.size);
           ctx.drawImage(
             gasSprite.canvas,
             x - gasSprite.half,
@@ -4416,44 +9500,199 @@ export default function App() {
             gasSprite.dim,
             gasSprite.dim
           );
-
-          // 3. Front ring half (in front of planet for 3D depth) with moving nebula colors
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(-0.35);
-
-          ctx.beginPath();
-          ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, 0, Math.PI);
-          ctx.strokeStyle = 'rgba(236, 72, 153, 0.85)';
-          ctx.lineWidth = 4.2;
-          ctx.shadowBlur = 8;
-          ctx.shadowColor = '#ec4899';
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.ellipse(0, 0, ringR * 0.88, ringR * 0.88 * ringTilt, 0, 0, Math.PI);
-          ctx.strokeStyle = 'rgba(0, 242, 254, 0.8)';
-          ctx.lineWidth = 2.0;
-          ctx.shadowBlur = 6;
-          ctx.shadowColor = '#00f2fe';
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-
-          for (let b = 0; b < 6; b++) {
-            const beadAng = ringRot + (Math.PI * 2 * b) / 6;
-            const cosA = Math.cos(beadAng);
-            const sinA = Math.sin(beadAng);
-            if (sinA >= 0) {
-              const bx = cosA * ringR * 0.94;
-              const by = sinA * ringR * ringTilt * 0.94;
-              drawGlowDot(bx, by, 1.6, b % 2 === 0 ? '#f472b6' : '#38bdf8', '#00f2fe', 6);
+          if (p.whiteCraters && p.whiteCraters.length > 0) {
+            for (let wc = 0; wc < p.whiteCraters.length; wc++) {
+              const cr = p.whiteCraters[wc];
+              const cx = x + Math.cos(cr.angle) * p.size * cr.distRatio;
+              const cy = y + Math.sin(cr.angle) * p.size * cr.distRatio;
+              ctx.beginPath();
+              ctx.arc(cx, cy, cr.size, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(186, 230, 253, 0.7)';
+              ctx.lineWidth = 0.65;
+              ctx.stroke();
             }
           }
-          ctx.restore();
+
+          // 3. Front ring half (in front of planet for 3D depth) with moving nebula colors
+          if (hasVisibleRings) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.35);
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, 0, Math.PI);
+            ctx.strokeStyle = 'rgba(236, 72, 153, 0.85)';
+            ctx.lineWidth = 4.2;
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = '#ec4899';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ringR * 0.88, ringR * 0.88 * ringTilt, 0, 0, Math.PI);
+            ctx.strokeStyle = 'rgba(0, 242, 254, 0.8)';
+            ctx.lineWidth = 2.0;
+            ctx.shadowBlur = 6;
+            ctx.shadowColor = '#00f2fe';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            if (grazeFade > 0.02 && Math.sin(grazeAng) >= 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, ringR * 0.94, ringR * 0.94 * ringTilt, 0, grazeAng - 0.32, grazeAng + 0.32);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.65 * grazeFade})`;
+              ctx.lineWidth = 6.2;
+              ctx.stroke();
+              for (let gd = -1; gd <= 1; gd += 2) {
+                const ga = grazeAng + gd * 0.18;
+                drawGlowDot(
+                  Math.cos(ga) * ringR * (1.04 + gd * 0.04),
+                  Math.sin(ga) * ringR * ringTilt * (1.04 + gd * 0.04),
+                  1.2,
+                  gd < 0 ? '#f472b6' : '#38bdf8',
+                  '#ec4899',
+                  4
+                );
+              }
+            }
+
+            for (let b = 0; b < 6; b++) {
+              const beadAng = ringRot + (Math.PI * 2 * b) / 6;
+              const cosA = Math.cos(beadAng);
+              const sinA = Math.sin(beadAng);
+              if (sinA >= 0) {
+                const bx = cosA * ringR * 0.94;
+                const by = sinA * ringR * ringTilt * 0.94;
+                drawGlowDot(bx, by, 1.6, b % 2 === 0 ? '#f472b6' : '#38bdf8', '#00f2fe', 6);
+              }
+            }
+            if (p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) >= 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * ringR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * ringR * ringTilt * dSpec.radiusRatio,
+                    dSpec.size * 1.05,
+                    dSpec.color,
+                    dSpec.color,
+                    5
+                  );
+                }
+              }
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+            ctx.restore();
+          }
+
+          // 4. Front reddish-white moons (when orbiting in front of Gas Giant)
+          if (moons.length > 0) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.35);
+            for (let m = 0; m < moons.length; m++) {
+              const moon = moons[m];
+              if (Math.sin(moon.angle) >= 0) {
+                const mx = Math.cos(moon.angle) * ringR * moon.distRatio;
+                const my = Math.sin(moon.angle) * ringR * ringTilt * moon.distRatio;
+                const mr = moon.size * 1.9;
+                if (moon.hasRing) {
+                  ctx.beginPath();
+                  ctx.ellipse(mx, my, mr, mr * 0.42, 0, Math.PI, Math.PI * 2);
+                  ctx.strokeStyle = 'rgba(236, 72, 153, 0.5)';
+                  ctx.lineWidth = 1.4;
+                  ctx.stroke();
+                  if (moon.ringDust && moon.ringDust.length > 0) {
+                    for (let rd = 0; rd < moon.ringDust.length; rd++) {
+                      const dSpec = moon.ringDust[rd];
+                      if (Math.sin(dSpec.angle) < 0) {
+                        const fade = Math.min(1, dSpec.remainingMs / 15000);
+                        ctx.globalAlpha = fade * vortexRevealAlpha;
+                        drawGlowDot(
+                          mx + Math.cos(dSpec.angle) * mr * dSpec.radiusRatio,
+                          my + Math.sin(dSpec.angle) * mr * 0.42 * dSpec.radiusRatio,
+                          dSpec.size * 0.72,
+                          dSpec.color,
+                          dSpec.color,
+                          3
+                        );
+                      }
+                    }
+                    ctx.globalAlpha = vortexRevealAlpha;
+                  }
+                }
+                ctx.beginPath();
+                ctx.arc(mx, my, moon.size, 0, Math.PI * 2);
+                ctx.fillStyle = moon.isHotRed ? '#fca5a5' : moon.hasWater ? '#e0f2fe' : '#fff1f2';
+                ctx.shadowBlur = moon.isHotRed ? 11 : moon.hasWater ? 10 : 8;
+                ctx.shadowColor = moon.isHotRed ? '#f97316' : moon.hasWater ? '#38bdf8' : '#f87171';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(mx - moon.size * 0.25, my - moon.size * 0.15, moon.size * 0.45, 0, Math.PI * 2);
+                ctx.fillStyle = moon.isHotRed ? 'rgba(220, 38, 38, 0.85)' : 'rgba(239, 68, 68, 0.6)';
+                ctx.fill();
+                if (moon.hasWater) {
+                  ctx.fillStyle = 'rgba(14, 165, 233, 0.88)';
+                  ctx.beginPath();
+                  ctx.arc(mx + moon.size * 0.22, my + moon.size * 0.18, moon.size * 0.42, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+                if (moon.hasRing) {
+                  ctx.shadowBlur = 0;
+                  ctx.beginPath();
+                  ctx.ellipse(mx, my, mr, mr * 0.42, 0, 0, Math.PI);
+                  ctx.strokeStyle = 'rgba(236, 72, 153, 0.88)';
+                  ctx.lineWidth = 1.4;
+                  ctx.stroke();
+                  ctx.beginPath();
+                  ctx.ellipse(mx, my, mr * 0.85, mr * 0.85 * 0.42, 0, 0, Math.PI);
+                  ctx.strokeStyle = 'rgba(0, 242, 254, 0.8)';
+                  ctx.lineWidth = 0.85;
+                  ctx.stroke();
+                  if (moon.ringDust && moon.ringDust.length > 0) {
+                    for (let rd = 0; rd < moon.ringDust.length; rd++) {
+                      const dSpec = moon.ringDust[rd];
+                      if (Math.sin(dSpec.angle) >= 0) {
+                        const fade = Math.min(1, dSpec.remainingMs / 15000);
+                        ctx.globalAlpha = fade * vortexRevealAlpha;
+                        drawGlowDot(
+                          mx + Math.cos(dSpec.angle) * mr * dSpec.radiusRatio,
+                          my + Math.sin(dSpec.angle) * mr * 0.42 * dSpec.radiusRatio,
+                          dSpec.size * 0.78,
+                          dSpec.color,
+                          dSpec.color,
+                          4
+                        );
+                      }
+                    }
+                    ctx.globalAlpha = vortexRevealAlpha;
+                  }
+                }
+              }
+            }
+            ctx.restore();
+            ctx.shadowBlur = 0;
+          }
+
+          if (p.hasNoRings && p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            const charge = Math.min(1, p.nebulaHoverTimer / 3000);
+            ctx.beginPath();
+            ctx.arc(x, y, p.size + 4.5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * charge);
+            ctx.strokeStyle = '#ec4899';
+            ctx.lineWidth = 2.0;
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = '#f472b6';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
 
           if (p.pulseAnim && p.pulseAnim > 0) {
+            const pulseBase = hasVisibleRings ? ringR : p.size;
             ctx.beginPath();
-            ctx.arc(x, y, ringR * (1 + (1 - p.pulseAnim) * 0.5), 0, Math.PI * 2);
+            ctx.arc(x, y, pulseBase * (1 + (1 - p.pulseAnim) * 0.5), 0, Math.PI * 2);
             ctx.strokeStyle = `rgba(236, 72, 153, ${p.pulseAnim * 0.85})`;
             ctx.lineWidth = 2.0;
             ctx.stroke();
@@ -4519,6 +9758,15 @@ export default function App() {
           }
           ctx.restore();
 
+          if (p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            const hawkCharge = Math.min(1, p.nebulaHoverTimer / 8000);
+            ctx.beginPath();
+            ctx.arc(x, y, p.size + 4.2, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * hawkCharge);
+            ctx.strokeStyle = '#00f2fe';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+
           if (p.pulseAnim && p.pulseAnim > 0) {
             ctx.beginPath();
             ctx.arc(x, y, outerR * (1 + (1 - p.pulseAnim) * 1.0), 0, Math.PI * 2);
@@ -4532,20 +9780,88 @@ export default function App() {
         }
 
         if (p.specialType === 'sun') {
-          // Sun: White-hot core + golden yellow/orange corona flares
-          const coronaR = p.size * 1.8 + Math.sin(now * 0.02) * 1.2;
+          const sunHasRings = Boolean(p.hasRings);
+          const ringR = sunHasRings ? Math.max(p.ringRadius || 26, p.size * 2.0) : 0;
+          const ringTilt = p.ringTilt || 0.42;
+          const ringRot = p.ringAngle || 0;
+          const sGrazeFade = p.ringGrazeTimerMs ? Math.min(1, p.ringGrazeTimerMs / 900) : 0;
+          const sGrazeAng = p.ringGrazeAngle ?? 0;
+          const dwarfDim = p.isDwarfStar ? 0.44 : 1 - 0.45 * (p.dwarfProgress || 0);
+
+          // 1. Back solar plasma ring half (behind Sun if ringed)
+          if (sunHasRings) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.35);
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = `rgba(245, 158, 11, ${0.46 * dwarfDim})`;
+            ctx.lineWidth = 4.2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ringR * 0.88, ringR * 0.88 * ringTilt, 0, Math.PI, Math.PI * 2);
+            ctx.strokeStyle = `rgba(254, 240, 138, ${0.42 * dwarfDim})`;
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+
+            if (sGrazeFade > 0.02 && Math.sin(sGrazeAng) < 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, ringR * 0.94, ringR * 0.94 * ringTilt, 0, sGrazeAng - 0.32, sGrazeAng + 0.32);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.64 * sGrazeFade})`;
+              ctx.lineWidth = 5.8;
+              ctx.stroke();
+            }
+
+            for (let b = 0; b < 6; b++) {
+              const beadAng = ringRot + (Math.PI * 2 * b) / 6;
+              const cosA = Math.cos(beadAng);
+              const sinA = Math.sin(beadAng);
+              if (sinA < 0) {
+                const bx = cosA * ringR * 0.94;
+                const by = sinA * ringR * ringTilt * 0.94;
+                ctx.globalAlpha = dwarfDim * vortexRevealAlpha;
+                drawGlowDot(bx, by, 1.4, b % 2 === 0 ? '#fef08a' : '#fb923c', '#f59e0b', 4);
+              }
+            }
+            ctx.globalAlpha = vortexRevealAlpha;
+            if (p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) < 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * ringR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * ringR * ringTilt * dSpec.radiusRatio,
+                    dSpec.size,
+                    dSpec.color,
+                    dSpec.color,
+                    3
+                  );
+                }
+              }
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+            ctx.restore();
+          }
+
+          // Sun: White-hot core + golden yellow/orange corona flares (dimmed when dwarf star)
+          const coronaR = p.size * (p.isDwarfStar ? 1.42 : 1.8) + Math.sin(now * 0.02) * (p.isDwarfStar ? 0.5 : 1.2);
           const sunGrad = ctx.createRadialGradient(x, y, p.size * 0.3, x, y, coronaR);
-          sunGrad.addColorStop(0, '#ffffff');
-          sunGrad.addColorStop(0.3, '#fef08a');
-          sunGrad.addColorStop(0.7, '#f59e0b');
+          sunGrad.addColorStop(0, p.isDwarfStar ? 'rgba(254, 240, 138, 0.72)' : '#ffffff');
+          sunGrad.addColorStop(0.3, p.isDwarfStar ? 'rgba(245, 158, 11, 0.58)' : '#fef08a');
+          sunGrad.addColorStop(0.7, `rgba(245, 158, 11, ${dwarfDim})`);
           sunGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
           ctx.fillStyle = sunGrad;
           ctx.beginPath();
           ctx.arc(x, y, coronaR, 0, Math.PI * 2);
           ctx.fill();
 
-          // White-hot core (cached sprite)
+          // White-hot core (cached sprite, dimmed when Dwarf Star)
           const sunSprite = getSunCoreSprite(p.size);
+          ctx.globalAlpha = (p.isDwarfStar ? 0.62 : Math.max(0.62, dwarfDim)) * vortexRevealAlpha;
           ctx.drawImage(
             sunSprite.canvas,
             x - sunSprite.half,
@@ -4553,6 +9869,13 @@ export default function App() {
             sunSprite.dim,
             sunSprite.dim
           );
+          if (p.isDwarfStar) {
+            ctx.beginPath();
+            ctx.arc(x, y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(217, 119, 6, 0.42)';
+            ctx.fill();
+          }
+          ctx.globalAlpha = vortexRevealAlpha;
 
           // Rotating coronal spikes
           ctx.save();
@@ -4562,16 +9885,90 @@ export default function App() {
             const ang = (Math.PI / 2) * s;
             ctx.beginPath();
             ctx.moveTo(Math.cos(ang) * (p.size * 0.8), Math.sin(ang) * (p.size * 0.8));
-            ctx.lineTo(Math.cos(ang) * (p.size * 1.6), Math.sin(ang) * (p.size * 1.6));
-            ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
-            ctx.lineWidth = 1.2;
+            ctx.lineTo(Math.cos(ang) * (p.size * (p.isDwarfStar ? 1.25 : 1.6)), Math.sin(ang) * (p.size * (p.isDwarfStar ? 1.25 : 1.6)));
+            ctx.strokeStyle = `rgba(251, 191, 36, ${0.7 * dwarfDim})`;
+            ctx.lineWidth = p.isDwarfStar ? 0.9 : 1.2;
             ctx.stroke();
           }
           ctx.restore();
 
-          if (p.pulseAnim && p.pulseAnim > 0) {
+          // 3. Front solar plasma ring half (in front of Sun for 3D depth)
+          if (sunHasRings) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.35);
+
             ctx.beginPath();
-            ctx.arc(x, y, p.size * (1 + (1 - p.pulseAnim) * 1.2), 0, Math.PI * 2);
+            ctx.ellipse(0, 0, ringR, ringR * ringTilt, 0, 0, Math.PI);
+            ctx.strokeStyle = `rgba(251, 191, 36, ${0.88 * dwarfDim})`;
+            ctx.lineWidth = 4.2;
+            ctx.shadowBlur = 8 * dwarfDim;
+            ctx.shadowColor = '#f59e0b';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, ringR * 0.88, ringR * 0.88 * ringTilt, 0, 0, Math.PI);
+            ctx.strokeStyle = `rgba(254, 240, 138, ${0.86 * dwarfDim})`;
+            ctx.lineWidth = 2.0;
+            ctx.shadowBlur = 6 * dwarfDim;
+            ctx.shadowColor = '#fef08a';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            if (sGrazeFade > 0.02 && Math.sin(sGrazeAng) >= 0) {
+              ctx.beginPath();
+              ctx.ellipse(0, 0, ringR * 0.94, ringR * 0.94 * ringTilt, 0, sGrazeAng - 0.32, sGrazeAng + 0.32);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${0.7 * sGrazeFade})`;
+              ctx.lineWidth = 5.8;
+              ctx.stroke();
+            }
+
+            for (let b = 0; b < 6; b++) {
+              const beadAng = ringRot + (Math.PI * 2 * b) / 6;
+              const cosA = Math.cos(beadAng);
+              const sinA = Math.sin(beadAng);
+              if (sinA >= 0) {
+                const bx = cosA * ringR * 0.94;
+                const by = sinA * ringR * ringTilt * 0.94;
+                ctx.globalAlpha = dwarfDim * vortexRevealAlpha;
+                drawGlowDot(bx, by, 1.6, b % 2 === 0 ? '#fef08a' : '#f97316', '#fbbf24', 6 * dwarfDim);
+              }
+            }
+            ctx.globalAlpha = vortexRevealAlpha;
+            if (p.ringDust && p.ringDust.length > 0) {
+              for (let rd = 0; rd < p.ringDust.length; rd++) {
+                const dSpec = p.ringDust[rd];
+                if (Math.sin(dSpec.angle) >= 0) {
+                  const fade = Math.min(1, dSpec.remainingMs / 15000);
+                  ctx.globalAlpha = fade * vortexRevealAlpha;
+                  drawGlowDot(
+                    Math.cos(dSpec.angle) * ringR * dSpec.radiusRatio,
+                    Math.sin(dSpec.angle) * ringR * ringTilt * dSpec.radiusRatio,
+                    dSpec.size * 1.05,
+                    dSpec.color,
+                    dSpec.color,
+                    5
+                  );
+                }
+              }
+              ctx.globalAlpha = vortexRevealAlpha;
+            }
+            ctx.restore();
+          }
+
+          if (!p.isDwarfStar && p.nebulaHoverTimer && p.nebulaHoverTimer > 0) {
+            const coolProg = Math.min(1, p.dwarfProgress || 0);
+            ctx.beginPath();
+            ctx.arc(x, y, p.size + 4.2, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * coolProg);
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+
+          if (p.pulseAnim && p.pulseAnim > 0) {
+            const pulseBaseR = sunHasRings ? ringR : p.size;
+            ctx.beginPath();
+            ctx.arc(x, y, pulseBaseR * (1 + (1 - p.pulseAnim) * (sunHasRings ? 0.55 : 1.2)), 0, Math.PI * 2);
             ctx.strokeStyle = `rgba(251, 191, 36, ${p.pulseAnim * 0.85})`;
             ctx.lineWidth = 2.0;
             ctx.stroke();
@@ -4582,109 +9979,208 @@ export default function App() {
         }
 
         if (p.specialType === 'blackhole') {
-          // BLACK HOLE RENDERING WITH VIOLENT UNIQUE GRAVITATIONAL AURA & ACCRETION DISK VARIATIONS:
+          if (p.hasViolentHawkingAura) {
+            // SPECIAL MINI BLACK HOLE FROM HAWKING STAR: Violent gravitational distortion & crackling plasma aura
+            const isSolarFed = Boolean(p.hasYellowDisk || (p.absorbedSunsForDisk || 0) > 0);
+            const diskR = p.size * 1.72;
+            const auraR = p.size * 2.55;
+            const jitterX = (Math.random() - 0.5) * 1.1;
+            const jitterY = (Math.random() - 0.5) * 1.1;
+
+            // 1. Violent Gravitational Distortion Halo
+            const bhAuraGrad = ctx.createRadialGradient(
+              x + jitterX * 0.4,
+              y + jitterY * 0.4,
+              p.size * 0.85,
+              x,
+              y,
+              auraR
+            );
+            if (isSolarFed) {
+              bhAuraGrad.addColorStop(0, 'rgba(251, 191, 36, 0.36)');
+              bhAuraGrad.addColorStop(0.45, 'rgba(239, 68, 68, 0.18)');
+              bhAuraGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            } else {
+              bhAuraGrad.addColorStop(0, 'rgba(0, 242, 254, 0.34)');
+              bhAuraGrad.addColorStop(0.45, 'rgba(139, 92, 246, 0.22)');
+              bhAuraGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+            }
+            ctx.fillStyle = bhAuraGrad;
+            ctx.beginPath();
+            ctx.arc(x, y, auraR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Turbulent Warped-Spacetime Aura Ring + Volatile Crackle Arcs
+            ctx.save();
+            ctx.translate(x + jitterX, y + jitterY);
+            const segs = 24;
+            ctx.beginPath();
+            for (let i = 0; i <= segs; i++) {
+              const a = (Math.PI * 2 * i) / segs;
+              const warp =
+                Math.sin(a * 5 + now * 0.026) * (p.size * 0.16) +
+                Math.cos(a * 3 - now * 0.034) * (p.size * 0.12) +
+                (Math.random() - 0.5) * 1.4;
+              const rWarp = diskR * 1.06 + warp;
+              const vx = Math.cos(a) * rWarp;
+              const vy = Math.sin(a) * rWarp;
+              if (i === 0) ctx.moveTo(vx, vy);
+              else ctx.lineTo(vx, vy);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = isSolarFed ? 'rgba(249, 115, 22, 0.55)' : 'rgba(168, 85, 247, 0.55)';
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+
+            // High-energy counter-rotating plasma slashes
+            ctx.save();
+            ctx.rotate(now * 0.0085);
+            ctx.beginPath();
+            ctx.arc(0, 0, diskR * 0.96, 0.2, Math.PI * 0.75);
+            ctx.strokeStyle = isSolarFed ? 'rgba(254, 240, 138, 0.85)' : 'rgba(0, 242, 254, 0.85)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, diskR * 1.18, Math.PI + 0.35, Math.PI * 1.85);
+            ctx.strokeStyle = isSolarFed ? 'rgba(239, 68, 68, 0.7)' : 'rgba(192, 132, 252, 0.75)';
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+            ctx.restore();
+
+            // Volatile crackling plasma tendrils snapping out from event horizon
+            for (let f = 0; f < 5; f++) {
+              const flareAng = now * (f % 2 === 0 ? 0.011 : -0.014) + f * 1.256 + (Math.random() - 0.5) * 0.45;
+              const rIn = p.size * 1.02;
+              const rMid = p.size * (1.35 + Math.random() * 0.25);
+              const rOut = p.size * (1.75 + Math.random() * 0.55);
+              const bend = (Math.random() - 0.5) * 0.35;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(flareAng) * rIn, Math.sin(flareAng) * rIn);
+              ctx.lineTo(Math.cos(flareAng + bend) * rMid, Math.sin(flareAng + bend) * rMid);
+              ctx.lineTo(Math.cos(flareAng - bend * 0.6) * rOut, Math.sin(flareAng - bend * 0.6) * rOut);
+              ctx.strokeStyle = isSolarFed
+                ? (f % 2 === 0 ? 'rgba(254, 240, 138, 0.85)' : 'rgba(249, 115, 22, 0.7)')
+                : (f % 2 === 0 ? 'rgba(0, 242, 254, 0.85)' : 'rgba(168, 85, 247, 0.75)');
+              ctx.lineWidth = 1.1;
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            // Accretion Disk
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-now * 0.0028);
+            if (p.hasYellowDisk) {
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR * 1.25, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+              ctx.lineWidth = 2.2;
+              ctx.shadowBlur = 12;
+              ctx.shadowColor = '#fbbf24';
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR * 1.1, 0, Math.PI * 0.9);
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.95)';
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+            } else if (p.absorbedSunsForDisk && p.absorbedSunsForDisk >= 2) {
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR * 1.35, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
+              ctx.lineWidth = 2.8;
+              ctx.shadowBlur = 14;
+              ctx.shadowColor = '#f97316';
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR * 1.15, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR * 0.98, -0.3, Math.PI * 0.8);
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.8;
+              ctx.stroke();
+            } else if (p.absorbedSunsForDisk === 1) {
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR * 1.15, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
+              ctx.lineWidth = 1.5;
+              ctx.shadowBlur = 9;
+              ctx.shadowColor = '#fb923c';
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR, 0, Math.PI * 0.7);
+              ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            } else {
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR, 0, Math.PI * 2);
+              ctx.strokeStyle = 'rgba(0, 242, 254, 0.45)';
+              ctx.lineWidth = 1.2;
+              ctx.shadowBlur = 8;
+              ctx.shadowColor = '#00f2fe';
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(0, 0, diskR - 1.5, 0, Math.PI * 0.6);
+              ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            // Violently vibrating event horizon rim
+            const tremor = (Math.random() - 0.5) * 1.4;
+            ctx.beginPath();
+            ctx.arc(x + jitterX * 0.5, y + jitterY * 0.5, p.size + 1.1 + tremor, 0, Math.PI * 2);
+            ctx.strokeStyle = isSolarFed ? 'rgba(251, 191, 36, 0.95)' : 'rgba(0, 242, 254, 0.92)';
+            ctx.lineWidth = 1.4;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = isSolarFed ? '#fbbf24' : '#00f2fe';
+            ctx.stroke();
+
+            // Black singularity core
+            ctx.beginPath();
+            ctx.arc(x, y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = '#000000';
+            ctx.fill();
+
+            if (p.pulseAnim && p.pulseAnim > 0) {
+              ctx.beginPath();
+              ctx.arc(x, y, p.size * (1 + (1 - p.pulseAnim) * 1.5), 0, Math.PI * 2);
+              ctx.strokeStyle = p.hasYellowDisk ? `rgba(251, 191, 36, ${p.pulseAnim * 0.9})` : `rgba(0, 242, 254, ${p.pulseAnim * 0.9})`;
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+              p.pulseAnim = Math.max(0, p.pulseAnim - 0.035);
+            }
+            ctx.shadowBlur = 0;
+            continue;
+          }
+
+          // STANDARD BLACK HOLE RENDERING WITH ACCRETION DISK VARIATIONS (reverted to original aura):
           // - hasYellowDisk: Bright incandescent yellowish accretion disk
           // - absorbedSunsForDisk === 1: Minor amber accretion disk
           // - absorbedSunsForDisk >= 2: Full-on incandescent multi-layered golden-orange accretion disk!
-          // - Default: Violent electric cyan-violet singularity distortion aura
-          const isSolarFed = Boolean(p.hasYellowDisk || (p.absorbedSunsForDisk || 0) > 0);
-          const diskR = p.size * 1.72;
-          const auraR = p.size * 2.55;
-          const jitterX = (Math.random() - 0.5) * 1.1;
-          const jitterY = (Math.random() - 0.5) * 1.1;
-
-          // 1. Violent Gravitational Distortion Halo (soft glowing void field behind singularity)
-          const bhAuraGrad = ctx.createRadialGradient(
-            x + jitterX * 0.4,
-            y + jitterY * 0.4,
-            p.size * 0.85,
-            x,
-            y,
-            auraR
-          );
-          if (isSolarFed) {
-            bhAuraGrad.addColorStop(0, 'rgba(251, 191, 36, 0.36)');
-            bhAuraGrad.addColorStop(0.45, 'rgba(239, 68, 68, 0.18)');
-            bhAuraGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-          } else {
-            bhAuraGrad.addColorStop(0, 'rgba(0, 242, 254, 0.34)');
-            bhAuraGrad.addColorStop(0.45, 'rgba(139, 92, 246, 0.22)');
-            bhAuraGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
-          }
-          ctx.fillStyle = bhAuraGrad;
-          ctx.beginPath();
-          ctx.arc(x, y, auraR, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 2. Turbulent Warped-Spacetime Aura Ring + Volatile Crackle Arcs
-          ctx.save();
-          ctx.translate(x + jitterX, y + jitterY);
-          const segs = 24;
-          ctx.beginPath();
-          for (let i = 0; i <= segs; i++) {
-            const a = (Math.PI * 2 * i) / segs;
-            const warp =
-              Math.sin(a * 5 + now * 0.026) * (p.size * 0.16) +
-              Math.cos(a * 3 - now * 0.034) * (p.size * 0.12) +
-              (Math.random() - 0.5) * 1.4;
-            const rWarp = diskR * 1.06 + warp;
-            const vx = Math.cos(a) * rWarp;
-            const vy = Math.sin(a) * rWarp;
-            if (i === 0) ctx.moveTo(vx, vy);
-            else ctx.lineTo(vx, vy);
-          }
-          ctx.closePath();
-          ctx.strokeStyle = isSolarFed ? 'rgba(249, 115, 22, 0.55)' : 'rgba(168, 85, 247, 0.55)';
-          ctx.lineWidth = 1.3;
-          ctx.stroke();
-
-          // High-energy counter-rotating plasma slashes
-          ctx.save();
-          ctx.rotate(now * 0.0085);
-          ctx.beginPath();
-          ctx.arc(0, 0, diskR * 0.96, 0.2, Math.PI * 0.75);
-          ctx.strokeStyle = isSolarFed ? 'rgba(254, 240, 138, 0.85)' : 'rgba(0, 242, 254, 0.85)';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(0, 0, diskR * 1.18, Math.PI + 0.35, Math.PI * 1.85);
-          ctx.strokeStyle = isSolarFed ? 'rgba(239, 68, 68, 0.7)' : 'rgba(192, 132, 252, 0.75)';
-          ctx.lineWidth = 1.3;
-          ctx.stroke();
-          ctx.restore();
-
-          // Volatile crackling plasma tendrils snapping out from event horizon
-          for (let f = 0; f < 5; f++) {
-            const flareAng = now * (f % 2 === 0 ? 0.011 : -0.014) + f * 1.256 + (Math.random() - 0.5) * 0.45;
-            const rIn = p.size * 1.02;
-            const rMid = p.size * (1.35 + Math.random() * 0.25);
-            const rOut = p.size * (1.75 + Math.random() * 0.55);
-            const bend = (Math.random() - 0.5) * 0.35;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(flareAng) * rIn, Math.sin(flareAng) * rIn);
-            ctx.lineTo(Math.cos(flareAng + bend) * rMid, Math.sin(flareAng + bend) * rMid);
-            ctx.lineTo(Math.cos(flareAng - bend * 0.6) * rOut, Math.sin(flareAng - bend * 0.6) * rOut);
-            ctx.strokeStyle = isSolarFed
-              ? (f % 2 === 0 ? 'rgba(254, 240, 138, 0.85)' : 'rgba(249, 115, 22, 0.7)')
-              : (f % 2 === 0 ? 'rgba(0, 242, 254, 0.85)' : 'rgba(168, 85, 247, 0.75)');
-            ctx.lineWidth = 1.1;
-            ctx.stroke();
-          }
-          ctx.restore();
-
-          // 3. Accretion Disk Variations
+          // - Default: Subtle cyan accretion disk
+          const diskR = p.size * 1.65;
           ctx.save();
           ctx.translate(x, y);
-          ctx.rotate(-now * 0.0028);
+          ctx.rotate(-now * 0.002);
 
           if (p.hasYellowDisk) {
             // Incandescent yellowish accretion disk
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.25, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
-            ctx.lineWidth = 2.2;
-            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2.4;
+            ctx.shadowBlur = 14;
             ctx.shadowColor = '#fbbf24';
             ctx.stroke();
 
@@ -4692,50 +10188,50 @@ export default function App() {
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.1, 0, Math.PI * 0.9);
             ctx.strokeStyle = 'rgba(254, 240, 138, 0.95)';
-            ctx.lineWidth = 2.0;
+            ctx.lineWidth = 2.2;
             ctx.stroke();
           } else if (p.absorbedSunsForDisk && p.absorbedSunsForDisk >= 2) {
             // Full-on accretion disk (absorbed 2+ Suns): Multi-layer golden-amber relativistic disk!
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.35, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
-            ctx.lineWidth = 2.8;
-            ctx.shadowBlur = 14;
+            ctx.lineWidth = 3.0;
+            ctx.shadowBlur = 16;
             ctx.shadowColor = '#f97316';
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.15, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-            ctx.lineWidth = 2.0;
+            ctx.lineWidth = 2.2;
             ctx.stroke();
 
             // Luminous photon ring crescent
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 0.98, -0.3, Math.PI * 0.8);
             ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1.8;
+            ctx.lineWidth = 2.0;
             ctx.stroke();
           } else if (p.absorbedSunsForDisk === 1) {
             // Minor accretion disk (absorbed 1 Sun): Fine warm amber ring & photon crescent
             ctx.beginPath();
             ctx.arc(0, 0, diskR * 1.15, 0, Math.PI * 2);
             ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
-            ctx.lineWidth = 1.5;
-            ctx.shadowBlur = 9;
+            ctx.lineWidth = 1.6;
+            ctx.shadowBlur = 10;
             ctx.shadowColor = '#fb923c';
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(0, 0, diskR, 0, Math.PI * 0.7);
             ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
-            ctx.lineWidth = 1.6;
+            ctx.lineWidth = 1.8;
             ctx.stroke();
           } else {
-            // Default electric cyan accretion disk
+            // Default subtle cyan accretion disk
             ctx.beginPath();
             ctx.arc(0, 0, diskR, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(0, 242, 254, 0.45)';
+            ctx.strokeStyle = 'rgba(0, 242, 254, 0.35)';
             ctx.lineWidth = 1.2;
             ctx.shadowBlur = 8;
             ctx.shadowColor = '#00f2fe';
@@ -4743,23 +10239,23 @@ export default function App() {
 
             ctx.beginPath();
             ctx.arc(0, 0, diskR - 1.5, 0, Math.PI * 0.6);
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
             ctx.lineWidth = 1.5;
             ctx.stroke();
           }
           ctx.restore();
 
-          // 4. Violently vibrating event horizon rim
-          const tremor = (Math.random() - 0.5) * 1.4;
+          // Vibrating event horizon rim
+          const tremor = (Math.random() - 0.5) * 0.6;
           ctx.beginPath();
-          ctx.arc(x + jitterX * 0.5, y + jitterY * 0.5, p.size + 1.1 + tremor, 0, Math.PI * 2);
-          ctx.strokeStyle = isSolarFed ? 'rgba(251, 191, 36, 0.95)' : 'rgba(0, 242, 254, 0.92)';
+          ctx.arc(x, y, p.size + 1.2 + tremor, 0, Math.PI * 2);
+          ctx.strokeStyle = p.hasYellowDisk || (p.absorbedSunsForDisk || 0) > 0 ? 'rgba(251, 191, 36, 0.9)' : 'rgba(0, 242, 254, 0.85)';
           ctx.lineWidth = 1.4;
           ctx.shadowBlur = 10;
-          ctx.shadowColor = isSolarFed ? '#fbbf24' : '#00f2fe';
+          ctx.shadowColor = p.hasYellowDisk || (p.absorbedSunsForDisk || 0) > 0 ? '#fbbf24' : '#00f2fe';
           ctx.stroke();
 
-          // 5. Black singularity core
+          // Black singularity core
           ctx.beginPath();
           ctx.arc(x, y, p.size, 0, Math.PI * 2);
           ctx.fillStyle = '#000000';
@@ -4767,9 +10263,9 @@ export default function App() {
 
           if (p.pulseAnim && p.pulseAnim > 0) {
             ctx.beginPath();
-            ctx.arc(x, y, p.size * (1 + (1 - p.pulseAnim) * 1.5), 0, Math.PI * 2);
+            ctx.arc(x, y, p.size * (1 + (1 - p.pulseAnim) * 1.4), 0, Math.PI * 2);
             ctx.strokeStyle = p.hasYellowDisk ? `rgba(251, 191, 36, ${p.pulseAnim * 0.9})` : `rgba(0, 242, 254, ${p.pulseAnim * 0.9})`;
-            ctx.lineWidth = 2.0;
+            ctx.lineWidth = 2.2;
             ctx.stroke();
             p.pulseAnim = Math.max(0, p.pulseAnim - 0.035);
           }
@@ -4795,12 +10291,368 @@ export default function App() {
         drawGlowDot(x, y, p.size, p.color, p.color, 8);
       }
 
-      // 4. ESCAPING RETRO SPACESHIPS (scaled by time scale)
+      // 4. ESCAPING & RETURNING RETRO SPACESHIPS (scaled by time scale)
+      for (let pIdx = pendingReturnShips.length - 1; pIdx >= 0; pIdx--) {
+        const ret = pendingReturnShips[pIdx];
+        ret.remainingMs -= 16.67 * ts;
+        if (ret.remainingMs <= 0) {
+          pendingReturnShips.splice(pIdx, 1);
+
+          // Spawn returning colonizer ship just inside discard boundary aimed toward its target Red Planet (or divert to surviving Earth / wander safely)
+          const entryAngle = ret.exitAngle + (Math.random() - 0.5) * 0.35;
+          const entryDist = Math.hypot(width * 0.5, height * 0.5) + 55;
+          const sx = Math.max(-95, Math.min(width + 95, dynamicCenterX + Math.cos(entryAngle) * entryDist));
+          const sy = Math.max(-95, Math.min(height + 95, dynamicCenterY + Math.sin(entryAngle) * entryDist));
+
+          let foundHomeRedPlanet: Comet | null = null;
+          let fallbackEarth: Comet | null = null;
+          let fallbackEarthDist = Infinity;
+
+          for (let b = 0; b < comets.length; b++) {
+            const c = comets[b];
+            if (c.bodyId === ret.targetPlanetId && c.specialType === 'red_planet') {
+              foundHomeRedPlanet = c;
+              break;
+            }
+            if (c.specialType === 'earth' && !c.isRedWhiteMoon) {
+              const ePos = getCometPos(c, dynamicCenterX, dynamicCenterY);
+              const eDist = Math.hypot(ePos.x - sx, ePos.y - sy) - (c.isLivingEarth ? 140 : 0);
+              if (eDist < fallbackEarthDist) {
+                fallbackEarthDist = eDist;
+                fallbackEarth = c;
+              }
+            }
+          }
+
+          let dirAng = entryAngle + Math.PI * 0.62; // Safe outer cross-system wander angle if no planet survives
+          let returningFlag = false;
+          let terraformFlag = false;
+          let targetId: number | undefined = undefined;
+
+          if (foundHomeRedPlanet) {
+            const tPos = getCometPos(foundHomeRedPlanet, dynamicCenterX, dynamicCenterY);
+            dirAng = Math.atan2(tPos.y - sy, tPos.x - sx);
+            returningFlag = true;
+            terraformFlag = true;
+            targetId = ret.targetPlanetId;
+          } else if (fallbackEarth) {
+            if (!fallbackEarth.bodyId) fallbackEarth.bodyId = nextCelestialId++;
+            const ePos = getCometPos(fallbackEarth, dynamicCenterX, dynamicCenterY);
+            dirAng = Math.atan2(ePos.y - sy, ePos.x - sx);
+            targetId = fallbackEarth.bodyId;
+          }
+
+          const returnSpeed = 4.6;
+          spaceships.push({
+            x: sx,
+            y: sy,
+            vx: Math.cos(dirAng) * returnSpeed,
+            vy: Math.sin(dirAng) * returnSpeed,
+            angle: dirAng,
+            alpha: 1.0,
+            exhaust: [],
+            isTerraformShip: terraformFlag,
+            targetPlanetId: targetId,
+            isReturning: returningFlag,
+            ageMs: 1500,
+          });
+          playCelestialTierSound('spaceship', sfxVolumeRef.current);
+        }
+      }
+
       for (let s = spaceships.length - 1; s >= 0; s--) {
         const ship = spaceships[s];
+        ship.ageMs = (ship.ageMs || 0) + 16.67 * ts;
         if (!ship.isHeld) {
+          // Curve trajectory gently under Central Vortex gravity
+          const toCx = dynamicCenterX - ship.x;
+          const toCy = dynamicCenterY - ship.y;
+          const centerDistSq = toCx * toCx + toCy * toCy;
+          const centerDist = Math.sqrt(centerDistSq) || 1;
+          const centralGrav = (680 * currentHorizonScale) / (centerDistSq + 2600);
+          ship.vx += (toCx / centerDist) * centralGrav * ts;
+          ship.vy += (toCy / centerDist) * centralGrav * ts;
+
+          // Curve trajectory under nearby black holes, Hawking stars, suns, and gas giants
+          for (let b = 0; b < comets.length; b++) {
+            const body = comets[b];
+            if (!body.specialType || body.isHeld) continue;
+            if (
+              body.specialType !== 'blackhole' &&
+              body.specialType !== 'hawking_star' &&
+              body.specialType !== 'sun' &&
+              body.specialType !== 'gas_giant'
+            ) {
+              continue;
+            }
+            const bPos = getCometPos(body, dynamicCenterX, dynamicCenterY);
+            const dx = bPos.x - ship.x;
+            const dy = bPos.y - ship.y;
+            const d = Math.hypot(dx, dy);
+            const gravRadius =
+              body.specialType === 'blackhole'
+                ? 95
+                : body.specialType === 'hawking_star'
+                  ? 68
+                  : body.specialType === 'sun'
+                    ? 52
+                    : 50;
+            if (d > 2 && d < gravRadius) {
+              const strength =
+                body.specialType === 'blackhole'
+                  ? 0.24
+                  : body.specialType === 'hawking_star'
+                    ? 0.14
+                    : body.specialType === 'sun'
+                      ? 0.08
+                      : 0.055;
+              const pull = ((gravRadius - d) / gravRadius) * strength * ts;
+              ship.vx += (dx / d) * pull;
+              ship.vy += (dy / d) * pull;
+            }
+          }
+
+          // Returning colonizer ship homes toward its surviving bluer Red Planet (or diverts to an Earth / wanders off if destroyed)
+          if (ship.isReturning && ship.targetPlanetId !== undefined) {
+            let foundRedTarget = false;
+            for (let b = 0; b < comets.length; b++) {
+              const body = comets[b];
+              if (body.bodyId === ship.targetPlanetId && body.specialType === 'red_planet') {
+                const bPos = getCometPos(body, dynamicCenterX, dynamicCenterY);
+                const hx = bPos.x - ship.x;
+                const hy = bPos.y - ship.y;
+                const hd = Math.hypot(hx, hy) || 1;
+                const desiredVx = (hx / hd) * 4.8;
+                const desiredVy = (hy / hd) * 4.8;
+                const steer = Math.min(0.14, 0.065 * ts);
+                ship.vx += (desiredVx - ship.vx) * steer;
+                ship.vy += (desiredVy - ship.vy) * steer;
+                foundRedTarget = true;
+                break;
+              }
+            }
+            if (!foundRedTarget) {
+              // Original Red Planet was destroyed: divert to another surviving Earth or wander safely away
+              let altEarth: Comet | null = null;
+              let altBestScore = Infinity;
+              for (let b = 0; b < comets.length; b++) {
+                const body = comets[b];
+                if (body.specialType === 'earth' && !body.isRedWhiteMoon) {
+                  const ePos = getCometPos(body, dynamicCenterX, dynamicCenterY);
+                  const eScore = Math.hypot(ePos.x - ship.x, ePos.y - ship.y) - (body.isLivingEarth ? 140 : 0);
+                  if (eScore < altBestScore) {
+                    altBestScore = eScore;
+                    altEarth = body;
+                  }
+                }
+              }
+              ship.isReturning = false;
+              ship.isTerraformShip = false;
+              if (altEarth) {
+                if (!altEarth.bodyId) altEarth.bodyId = nextCelestialId++;
+                ship.targetPlanetId = altEarth.bodyId;
+              } else {
+                ship.targetPlanetId = undefined;
+                const outAng = Math.atan2(ship.y - dynamicCenterY, ship.x - dynamicCenterX) + 0.55;
+                ship.vx = Math.cos(outAng) * 4.4;
+                ship.vy = Math.sin(outAng) * 4.4;
+              }
+            }
+          } else if (!ship.isTerraformShip && (ship.ageMs || 0) > 1200) {
+            // Diverted ship homing to fallback Earth OR wandering ship locked onto a Living Earth Radio Beacon!
+            let beaconTarget: Comet | null = null;
+            let beaconBestDist = Infinity;
+
+            if (ship.targetPlanetId !== undefined) {
+              for (let b = 0; b < comets.length; b++) {
+                const body = comets[b];
+                if (body.bodyId === ship.targetPlanetId && body.specialType === 'earth' && !body.isRedWhiteMoon) {
+                  beaconTarget = body;
+                  break;
+                }
+              }
+              if (!beaconTarget) ship.targetPlanetId = undefined;
+            }
+
+            if (!beaconTarget) {
+              for (let b = 0; b < comets.length; b++) {
+                const body = comets[b];
+                if (body.specialType === 'earth' && !body.isRedWhiteMoon && body.isLivingEarth && !body.isHeld) {
+                  const bPos = getCometPos(body, dynamicCenterX, dynamicCenterY);
+                  const dBeacon = Math.hypot(bPos.x - ship.x, bPos.y - ship.y);
+                  if (dBeacon <= 230 && dBeacon < beaconBestDist) {
+                    beaconBestDist = dBeacon;
+                    beaconTarget = body;
+                  }
+                }
+              }
+            }
+
+            if (beaconTarget) {
+              const bPos = getCometPos(beaconTarget, dynamicCenterX, dynamicCenterY);
+              const hx = bPos.x - ship.x;
+              const hy = bPos.y - ship.y;
+              const hd = Math.hypot(hx, hy) || 1;
+              const desiredVx = (hx / hd) * 4.5;
+              const desiredVy = (hy / hd) * 4.5;
+              const steer = Math.min(0.12, 0.055 * ts);
+              ship.vx += (desiredVx - ship.vx) * steer;
+              ship.vy += (desiredVy - ship.vy) * steer;
+            }
+          }
+
+          // Evasive left/right steering around destructive Ringed Sun rings, lethal cores, & incoming comets
+          const curSpdForSteer = Math.hypot(ship.vx, ship.vy);
+          if (curSpdForSteer > 0.25) {
+            const fx = ship.vx / curSpdForSteer;
+            const fy = ship.vy / curSpdForSteer;
+            const rx = -fy;
+            const ry = fx;
+            let steerTurnRad = 0;
+
+            // A. Steer clear of destructive Ringed Sun plasma rings & lethal non-dockable bodies
+            for (let b = 0; b < comets.length; b++) {
+              const body = comets[b];
+              if (!body.specialType || body.isHeld) continue;
+              if (body.specialType === 'earth' || body.specialType === 'ice_planet') continue;
+              if (body.specialType === 'red_planet' && ship.isReturning && body.bodyId === ship.targetPlanetId) continue;
+
+              const bPos = getCometPos(body, dynamicCenterX, dynamicCenterY);
+              const toBx = bPos.x - ship.x;
+              const toBy = bPos.y - ship.y;
+              const forward = toBx * fx + toBy * fy;
+
+              if (body.specialType === 'sun' && body.hasRings) {
+                const ringR = Math.max(body.ringRadius || 26, body.size * 2.0);
+                const guardR = ringR + 22;
+                if (forward > -8 && forward < guardR + 54) {
+                  const lat = toBx * rx + toBy * ry;
+                  if (Math.abs(lat) < guardR) {
+                    const sideSign = lat >= 0 ? -1 : 1;
+                    const urgency = (guardR - Math.abs(lat)) / guardR;
+                    steerTurnRad += sideSign * urgency * 0.115 * ts;
+                  }
+                }
+              } else if (
+                body.specialType === 'blackhole' ||
+                body.specialType === 'hawking_star' ||
+                body.specialType === 'sun' ||
+                body.specialType === 'gas_giant'
+              ) {
+                const guardR = body.size + 26;
+                if (forward > 0 && forward < guardR + 42) {
+                  const lat = toBx * rx + toBy * ry;
+                  if (Math.abs(lat) < guardR) {
+                    const sideSign = lat >= 0 ? -1 : 1;
+                    const urgency = (guardR - Math.abs(lat)) / guardR;
+                    steerTurnRad += sideSign * urgency * 0.08 * ts;
+                  }
+                }
+              }
+            }
+
+            // B. Gently bank left/right to dodge incoming/ahead standard comets when possible
+            for (let c = 0; c < comets.length; c++) {
+              const sc = comets[c];
+              if (sc.specialType || sc.isHyperFast || sc.isHeld || sc.isBreakingApart) continue;
+              const cPos = getCometPos(sc, dynamicCenterX, dynamicCenterY);
+              const dx = cPos.x - ship.x;
+              const dy = cPos.y - ship.y;
+              if (dx * dx + dy * dy > 84 * 84) continue;
+              const forward = dx * fx + dy * fy;
+              const lat = dx * rx + dy * ry;
+              if (forward > -4 && forward < 76 && Math.abs(lat) < sc.size + 14) {
+                const sideSign = lat >= 0 ? -1 : 1;
+                const urgency = ((76 - Math.max(0, forward)) / 76) * 0.075 * ts;
+                steerTurnRad += sideSign * urgency;
+              }
+            }
+
+            if (Math.abs(steerTurnRad) > 0.0005) {
+              const maxTurn = 0.092 * ts;
+              const clampedTurn = Math.max(-maxTurn, Math.min(maxTurn, steerTurnRad));
+              const cosT = Math.cos(clampedTurn);
+              const sinT = Math.sin(clampedTurn);
+              const nvx = ship.vx * cosT - ship.vy * sinT;
+              const nvy = ship.vx * sinT + ship.vy * cosT;
+              ship.vx = nvx;
+              ship.vy = nvy;
+            }
+          }
+
+          const shipSpeed = Math.hypot(ship.vx, ship.vy);
+          if (shipSpeed > 14) {
+            ship.vx = (ship.vx / shipSpeed) * 14;
+            ship.vy = (ship.vy / shipSpeed) * 14;
+          }
+          if (shipSpeed > 0.05) {
+            ship.angle = Math.atan2(ship.vy, ship.vx);
+          }
+
           ship.x += ship.vx * ts;
           ship.y += ship.vy * ts;
+
+          // Mid-air deflection when two unheld Spaceships cross paths
+          for (let o = s - 1; o >= 0; o--) {
+            const other = spaceships[o];
+            if (!other || other.isHeld) continue;
+            const dx = ship.x - other.x;
+            const dy = ship.y - other.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 14) {
+              const nx = dist > 0.01 ? dx / dist : Math.cos(ship.angle);
+              const ny = dist > 0.01 ? dy / dist : Math.sin(ship.angle);
+              const overlap = (14.6 - dist) * 0.5;
+              ship.x += nx * overlap;
+              ship.y += ny * overlap;
+              other.x -= nx * overlap;
+              other.y -= ny * overlap;
+
+              const rvx = ship.vx - other.vx;
+              const rvy = ship.vy - other.vy;
+              const relVn = rvx * nx + rvy * ny;
+              if (relVn < 0) {
+                const impulse = -relVn * 0.95;
+                ship.vx += nx * impulse;
+                ship.vy += ny * impulse;
+                other.vx -= nx * impulse;
+                other.vy -= ny * impulse;
+              } else {
+                ship.vx += nx * 1.2;
+                ship.vy += ny * 1.2;
+                other.vx -= nx * 1.2;
+                other.vy -= ny * 1.2;
+              }
+              ship.angle = Math.atan2(ship.vy, ship.vx);
+              other.angle = Math.atan2(other.vy, other.vx);
+
+              const mx = (ship.x + other.x) * 0.5;
+              const my = (ship.y + other.y) * 0.5;
+              playSpringBounceSound(sfxVolumeRef.current, 2.2, false);
+              ripples.push({
+                x: mx,
+                y: my,
+                radius: 3,
+                maxRadius: 42,
+                alpha: 0.85,
+                speed: 3.2,
+                lineWidth: 1.6,
+                color: '#00f2fe',
+              });
+              for (let sp = 0; sp < 8; sp++) {
+                const ang = (Math.PI * 2 * sp) / 8;
+                sparks.push({
+                  x: mx,
+                  y: my,
+                  vx: Math.cos(ang) * (Math.random() * 2.2 + 0.8),
+                  vy: Math.sin(ang) * (Math.random() * 2.2 + 0.8),
+                  alpha: 0.9,
+                  size: 1.3,
+                  color: sp % 2 === 0 ? '#00f2fe' : '#ffffff',
+                });
+              }
+            }
+          }
 
           if (
             activeBounceLine &&
@@ -4815,6 +10667,528 @@ export default function App() {
             ship.vx *= 0.96;
             ship.angle = Math.atan2(ship.vy, ship.vx);
             triggerLineBounce(ship.x, activeBounceLine.y, 6);
+          }
+
+          // Check Central Vortex consumption
+          const newCenterDist = Math.hypot(ship.x - dynamicCenterX, ship.y - dynamicCenterY);
+          if (newCenterDist <= EVENT_HORIZON_R + 4) {
+            centralAuraScaleBonus += 1.6;
+            centralAuraShakeBonus += 1.0;
+            playCelestialTierSound('absorb', sfxVolumeRef.current);
+            ripples.push({
+              x: dynamicCenterX,
+              y: dynamicCenterY,
+              radius: 6,
+              maxRadius: 85,
+              alpha: 0.9,
+              speed: 4.2,
+              lineWidth: 2.2,
+              color: '#00f2fe',
+            });
+            for (let sp = 0; sp < 10; sp++) {
+              const ang = (Math.PI * 2 * sp) / 10;
+              sparks.push({
+                x: dynamicCenterX,
+                y: dynamicCenterY,
+                vx: Math.cos(ang) * (Math.random() * 2.5 + 1.0),
+                vy: Math.sin(ang) * (Math.random() * 2.5 + 1.0),
+                alpha: 0.9,
+                size: 1.5,
+                color: sp % 2 === 0 ? '#00f2fe' : '#ffffff',
+              });
+            }
+            spaceships.splice(s, 1);
+            continue;
+          }
+
+          // Check collisions with Earth (safe docking), Red Planet (terraforming arrival OR emergency bounce), Gas Giant (storm swallowed), or Black Hole / Sun / Hawking Star (consumed)
+          let shipResolved = false;
+          for (let b = 0; b < comets.length; b++) {
+            const body = comets[b];
+            if (!body.specialType) continue;
+            const bPos = getCometPos(body, dynamicCenterX, dynamicCenterY);
+            const d = Math.hypot(bPos.x - ship.x, bPos.y - ship.y);
+
+            // Moons of any kind (Hot Red, Water, or normal) are NEVER valid colonization/landing grounds: bounce off cleanly
+            if (body.specialType === 'gas_giant' && body.moons && body.moons.length > 0 && !body.isHeld) {
+              let bouncedMoon = false;
+              for (let mIdx = 0; mIdx < body.moons.length; mIdx++) {
+                const moon = body.moons[mIdx];
+                const mPos = getGasGiantMoonPos(body, bPos.x, bPos.y, moon);
+                const md = Math.hypot(mPos.x - ship.x, mPos.y - ship.y);
+                if (md <= moon.size + 6.5) {
+                  const safeMd = md || 1;
+                  const nx = (ship.x - mPos.x) / safeMd;
+                  const ny = (ship.y - mPos.y) / safeMd;
+                  ship.x = mPos.x + nx * (moon.size + 7.2);
+                  ship.y = mPos.y + ny * (moon.size + 7.2);
+                  const vn = ship.vx * nx + ship.vy * ny;
+                  if (vn < 0) {
+                    ship.vx -= 1.9 * vn * nx;
+                    ship.vy -= 1.9 * vn * ny;
+                  } else {
+                    ship.vx += nx * 1.8;
+                    ship.vy += ny * 1.8;
+                  }
+                  ship.angle = Math.atan2(ship.vy, ship.vx);
+                  playSpringBounceSound(sfxVolumeRef.current, Math.max(3, moon.size * 0.7), false);
+                  ripples.push({
+                    x: mPos.x + nx * moon.size,
+                    y: mPos.y + ny * moon.size,
+                    radius: 3,
+                    maxRadius: 44,
+                    alpha: 0.88,
+                    speed: 3.2,
+                    lineWidth: 1.7,
+                    color: moon.isHotRed ? '#ef4444' : moon.hasWater ? '#38bdf8' : '#ffe4e6',
+                  });
+                  for (let sp = 0; sp < 8; sp++) {
+                    const ang = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.3;
+                    sparks.push({
+                      x: mPos.x + nx * moon.size,
+                      y: mPos.y + ny * moon.size,
+                      vx: Math.cos(ang) * (Math.random() * 2.0 + 0.8),
+                      vy: Math.sin(ang) * (Math.random() * 2.0 + 0.8),
+                      alpha: 0.88,
+                      size: 1.3,
+                      color: moon.isHotRed
+                        ? sp % 2 === 0 ? '#ef4444' : '#f97316'
+                        : moon.hasWater
+                          ? sp % 2 === 0 ? '#38bdf8' : '#ffffff'
+                          : sp % 2 === 0 ? '#ffe4e6' : '#f87171',
+                    });
+                  }
+                  bouncedMoon = true;
+                  break;
+                }
+              }
+              if (bouncedMoon) break;
+            }
+
+            if (d <= body.size + 6.5) {
+              if (body.specialType === 'earth' && body.isRedWhiteMoon) {
+                // Detached Moons of any kind (Hot Red, Water, or normal) are NEVER valid colonization/landing grounds: bounce off cleanly
+                const safeD = d || 1;
+                const nx = (ship.x - bPos.x) / safeD;
+                const ny = (ship.y - bPos.y) / safeD;
+                ship.x = bPos.x + nx * (body.size + 7.2);
+                ship.y = bPos.y + ny * (body.size + 7.2);
+                const vn = ship.vx * nx + ship.vy * ny;
+                if (vn < 0) {
+                  ship.vx -= 1.9 * vn * nx;
+                  ship.vy -= 1.9 * vn * ny;
+                } else {
+                  ship.vx += nx * 1.8;
+                  ship.vy += ny * 1.8;
+                }
+                ship.angle = Math.atan2(ship.vy, ship.vx);
+                body.pulseAnim = 1.0;
+                playSpringBounceSound(sfxVolumeRef.current, Math.max(3, body.size * 0.7), false);
+                ripples.push({
+                  x: bPos.x + nx * body.size,
+                  y: bPos.y + ny * body.size,
+                  radius: 3,
+                  maxRadius: 48,
+                  alpha: 0.88,
+                  speed: 3.2,
+                  lineWidth: 1.8,
+                  color: body.isHotRedMoon ? '#ef4444' : body.isWaterMoon ? '#38bdf8' : '#ffe4e6',
+                });
+                for (let sp = 0; sp < 8; sp++) {
+                  const ang = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.3;
+                  sparks.push({
+                    x: bPos.x + nx * body.size,
+                    y: bPos.y + ny * body.size,
+                    vx: Math.cos(ang) * (Math.random() * 2.1 + 0.8),
+                    vy: Math.sin(ang) * (Math.random() * 2.1 + 0.8),
+                    alpha: 0.9,
+                    size: 1.4,
+                    color: body.isHotRedMoon
+                      ? sp % 2 === 0 ? '#ef4444' : '#f97316'
+                      : body.isWaterMoon
+                        ? sp % 2 === 0 ? '#38bdf8' : '#ffffff'
+                        : sp % 2 === 0 ? '#ffe4e6' : '#f87171',
+                  });
+                }
+                break;
+              } else if (body.specialType === 'earth') {
+                // Safe docking / landing into Earth with gentle chime & sky-blue pulse
+                body.pulseAnim = 1.0;
+                playCelestialTierSound('dock', sfxVolumeRef.current);
+                ripples.push({
+                  x: bPos.x,
+                  y: bPos.y,
+                  radius: body.size,
+                  maxRadius: 72,
+                  alpha: 0.9,
+                  speed: 3.0,
+                  lineWidth: 2.0,
+                  color: '#38bdf8',
+                });
+                for (let sp = 0; sp < 10; sp++) {
+                  const ang = (Math.PI * 2 * sp) / 10;
+                  sparks.push({
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(ang) * (Math.random() * 1.8 + 0.6),
+                    vy: Math.sin(ang) * (Math.random() * 1.8 + 0.6),
+                    alpha: 0.85,
+                    size: 1.4,
+                    color: sp % 2 === 0 ? '#38bdf8' : '#e0f2fe',
+                  });
+                }
+                spaceships.splice(s, 1);
+                shipResolved = true;
+                break;
+              } else if (body.specialType === 'red_planet' || body.specialType === 'ice_planet') {
+                if (body.specialType === 'red_planet' && ship.isReturning && ship.targetPlanetId !== undefined && body.bodyId === ship.targetPlanetId) {
+                  // Returning colonizer spaceship docks into its bluer Red Planet -> begins (or reinforces) greening evolution!
+                  if (body.terraformingStage !== 'greening') {
+                    body.terraformingStage = 'greening';
+                    body.terraformGreenProgress = body.terraformGreenProgress || 0;
+                  }
+                  body.pulseAnim = 1.0;
+                  playCelestialTierSound('dock', sfxVolumeRef.current);
+                  ripples.push({
+                    x: bPos.x,
+                    y: bPos.y,
+                    radius: body.size,
+                    maxRadius: 96,
+                    alpha: 0.95,
+                    speed: 3.4,
+                    lineWidth: 2.4,
+                    color: '#38bdf8',
+                  });
+                  for (let sp = 0; sp < 14; sp++) {
+                    const ang = (Math.PI * 2 * sp) / 14;
+                    sparks.push({
+                      x: bPos.x,
+                      y: bPos.y,
+                      vx: Math.cos(ang) * (Math.random() * 2.0 + 0.7),
+                      vy: Math.sin(ang) * (Math.random() * 2.0 + 0.7),
+                      alpha: 0.9,
+                      size: 1.5,
+                      color: sp % 2 === 0 ? '#38bdf8' : '#22c55e',
+                    });
+                  }
+                  spaceships.splice(s, 1);
+                  shipResolved = true;
+                  break;
+                }
+
+                // Emergency bounce off Red Planet / Ice Planet surface
+                const isIce = body.specialType === 'ice_planet';
+                const safeD = d || 1;
+                const nx = (ship.x - bPos.x) / safeD;
+                const ny = (ship.y - bPos.y) / safeD;
+                const minSep = body.size + 7.2;
+                ship.x = bPos.x + nx * minSep;
+                ship.y = bPos.y + ny * minSep;
+
+                const vn = ship.vx * nx + ship.vy * ny;
+                if (vn < 0) {
+                  ship.vx -= 1.92 * vn * nx;
+                  ship.vy -= 1.92 * vn * ny;
+                } else {
+                  ship.vx += nx * 1.8;
+                  ship.vy += ny * 1.8;
+                }
+                const bounceSpd = Math.hypot(ship.vx, ship.vy);
+                if (bounceSpd < 2.8) {
+                  const boost = 2.8 / (bounceSpd || 1);
+                  ship.vx *= boost;
+                  ship.vy *= boost;
+                }
+                ship.angle = Math.atan2(ship.vy, ship.vx);
+
+                body.pulseAnim = 1.0;
+                playSpringBounceSound(sfxVolumeRef.current, Math.max(4, body.size * 0.65), false);
+                ripples.push({
+                  x: bPos.x + nx * body.size,
+                  y: bPos.y + ny * body.size,
+                  radius: 4,
+                  maxRadius: 64,
+                  alpha: 0.9,
+                  speed: 3.4,
+                  lineWidth: 2.0,
+                  color: isIce ? '#bae6fd' : '#ef4444',
+                });
+                for (let sp = 0; sp < 10; sp++) {
+                  const ang = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.4;
+                  sparks.push({
+                    x: bPos.x + nx * body.size,
+                    y: bPos.y + ny * body.size,
+                    vx: Math.cos(ang) * (Math.random() * 2.5 + 1.0),
+                    vy: Math.sin(ang) * (Math.random() * 2.5 + 1.0),
+                    alpha: 0.92,
+                    size: 1.5,
+                    color: isIce ? (sp % 2 === 0 ? '#ffffff' : '#bae6fd') : sp % 2 === 0 ? '#ef4444' : '#fb923c',
+                  });
+                }
+                break;
+              } else {
+                // Swallowed by Gas Giant storm, Black Hole, Sun, or Hawking Star
+                body.pulseAnim = 1.0;
+                if (body.specialType === 'blackhole') {
+                  body.absorptionCount = (body.absorptionCount || 1) + 1;
+                }
+                playCelestialTierSound('absorb', sfxVolumeRef.current);
+                const hazardColor =
+                  body.specialType === 'sun'
+                    ? '#fbbf24'
+                    : body.specialType === 'gas_giant'
+                      ? '#ec4899'
+                      : '#00f2fe';
+                const maxRip = body.specialType === 'gas_giant' ? 84 : 78;
+                ripples.push({
+                  x: bPos.x,
+                  y: bPos.y,
+                  radius: body.size,
+                  maxRadius: maxRip,
+                  alpha: 0.95,
+                  speed: 3.8,
+                  lineWidth: 2.2,
+                  color: hazardColor,
+                });
+                const sparkTotal = body.specialType === 'gas_giant' ? 12 : 10;
+                for (let sp = 0; sp < sparkTotal; sp++) {
+                  const ang = (Math.PI * 2 * sp) / sparkTotal;
+                  sparks.push({
+                    x: bPos.x,
+                    y: bPos.y,
+                    vx: Math.cos(ang) * (Math.random() * 2.6 + 0.9),
+                    vy: Math.sin(ang) * (Math.random() * 2.6 + 0.9),
+                    alpha: 0.9,
+                    size: 1.5,
+                    color:
+                      body.specialType === 'gas_giant'
+                        ? sp % 2 === 0
+                          ? '#ec4899'
+                          : '#00f2fe'
+                        : sp % 2 === 0
+                          ? hazardColor
+                          : '#ffffff',
+                  });
+                }
+                spaceships.splice(s, 1);
+                shipResolved = true;
+                break;
+              }
+            } else if (body.specialType === 'sun' && body.hasRings && !body.isHeld) {
+              // Ringed Sun's plasma ring plane shreds grazing spaceships
+              const ringR = Math.max(body.ringRadius || 26, body.size * 2.0);
+              if (d <= ringR + 6) {
+                const cosR = Math.cos(0.35);
+                const sinR = Math.sin(0.35);
+                const relX = ship.x - bPos.x;
+                const relY = ship.y - bPos.y;
+                const lx = relX * cosR - relY * sinR;
+                const ly = relX * sinR + relY * cosR;
+                const rTilt = body.ringTilt || 0.42;
+                const ellipR = Math.hypot(lx, ly / rTilt);
+                if (ellipR >= ringR * 0.78 && ellipR <= ringR * 1.14) {
+                  body.pulseAnim = 1.0;
+                  playCelestialTierSound('absorb', sfxVolumeRef.current);
+                  ripples.push({
+                    x: ship.x,
+                    y: ship.y,
+                    radius: 4,
+                    maxRadius: 68,
+                    alpha: 0.95,
+                    speed: 4.0,
+                    lineWidth: 2.2,
+                    color: '#fbbf24',
+                  });
+                  for (let sp = 0; sp < 14; sp++) {
+                    const ang = (Math.PI * 2 * sp) / 14;
+                    sparks.push({
+                      x: ship.x,
+                      y: ship.y,
+                      vx: Math.cos(ang) * (Math.random() * 3.0 + 1.0),
+                      vy: Math.sin(ang) * (Math.random() * 3.0 + 1.0),
+                      alpha: 0.95,
+                      size: 1.6,
+                      color: sp % 2 === 0 ? '#fef08a' : '#f97316',
+                    });
+                  }
+                  spaceships.splice(s, 1);
+                  shipResolved = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (shipResolved) continue;
+
+          // Physical impact with unavoidable standard comet OR Hyper-Fast Comet destroys the ship
+          if ((ship.ageMs || 0) > 80) {
+            let shipDestroyed = false;
+            for (let c = comets.length - 1; c >= 0; c--) {
+              const sc = comets[c];
+              if (!sc || sc.specialType || sc.isHeld || sc.isBreakingApart) continue;
+              if (!sc.isHyperFast && (ship.ageMs || 0) <= 350) continue;
+              const cPos = getCometPos(sc, dynamicCenterX, dynamicCenterY);
+              if (Math.hypot(cPos.x - ship.x, cPos.y - ship.y) <= sc.size + 5.6) {
+                playCelestialTierSound('supernova', sfxVolumeRef.current);
+                ripples.push(
+                  { x: ship.x, y: ship.y, radius: 4, maxRadius: 78, alpha: 0.96, speed: 4.6, lineWidth: 2.6, color: sc.isHyperFast ? '#00f2fe' : '#f97316' },
+                  { x: ship.x, y: ship.y, radius: 3, maxRadius: 50, alpha: 0.92, speed: 3.8, lineWidth: 1.8, color: '#ffffff' }
+                );
+                for (let sp = 0; sp < 18; sp++) {
+                  const ang = (Math.PI * 2 * sp) / 18 + (Math.random() - 0.5) * 0.3;
+                  sparks.push({
+                    x: ship.x,
+                    y: ship.y,
+                    vx: Math.cos(ang) * (1.2 + Math.random() * 3.4),
+                    vy: Math.sin(ang) * (1.2 + Math.random() * 3.4),
+                    alpha: 0.96,
+                    size: Math.random() * 1.6 + 1.1,
+                    color: sp % 4 === 0 ? '#ffffff' : sp % 4 === 1 ? '#fbbf24' : sp % 4 === 2 ? '#f97316' : '#00f2fe',
+                  });
+                }
+                for (let db = 0; db < 10; db++) {
+                  const ang = (Math.PI * 2 * db) / 10 + (Math.random() - 0.5) * 0.4;
+                  breakupDebris.push({
+                    x: ship.x,
+                    y: ship.y,
+                    vx: Math.cos(ang) * (1.4 + Math.random() * 3.0),
+                    vy: Math.sin(ang) * (1.4 + Math.random() * 3.0),
+                    alpha: 0.95,
+                    size: Math.random() * 1.8 + 1.0,
+                    color: db % 3 === 0 ? '#ffffff' : db % 3 === 1 ? '#94a3b8' : '#f97316',
+                  });
+                }
+                if (!sc.isHyperFast) {
+                  if (sc.isPermanent || comets.length > initialCometCount) {
+                    comets.splice(c, 1);
+                  } else {
+                    sc.radius = maxDimension;
+                    sc.originalRadius = maxDimension;
+                    sc.angle = Math.random() * Math.PI * 2;
+                    sc.size = sc.originalSize;
+                    sc.alpha = Math.random() * 0.5 + 0.25;
+                    sc.speed = 0.002 + Math.random() * 0.003;
+                    sc.perturbX = 0;
+                    sc.perturbY = 0;
+                    sc.isBreakingApart = false;
+                    sc.destructionProgress = 0;
+                  }
+                }
+                spaceships.splice(s, 1);
+                shipDestroyed = true;
+                break;
+              }
+            }
+            if (shipDestroyed) continue;
+          }
+
+          // Tactical defense:
+          // 1) Launch high-speed homing nuclear missile early if an unheld Hyper-Fast Comet closes in so it intercepts before impact
+          // 2) Last-resort micro-nuke if an un-avoided standard comet stays tightly in the forward collision corridor
+          ship.microNukeCooldownMs = Math.max(0, (ship.microNukeCooldownMs || 0) - 16.67 * ts);
+          let firedHyperNuke = false;
+          for (let c = 0; c < comets.length; c++) {
+            const hc = comets[c];
+            if (!hc.isHyperFast || hc.isHeld || hc.hyperX === undefined || hc.hyperY === undefined) continue;
+            if (spaceNukes.some((n) => n.targetComet === hc)) continue;
+            const dxH = hc.hyperX - ship.x;
+            const dyH = hc.hyperY - ship.y;
+            const dHyper = Math.hypot(dxH, dyH);
+            const relVx = (hc.hyperVx || 0) - ship.vx;
+            const relVy = (hc.hyperVy || 0) - ship.vy;
+            const closing = dxH * relVx + dyH * relVy < 0;
+            if (dHyper <= 195 && (closing || dHyper <= 115)) {
+              const tLead = Math.min(4.0, dHyper / 28);
+              const leadX = hc.hyperX + (hc.hyperVx || 0) * tLead;
+              const leadY = hc.hyperY + (hc.hyperVy || 0) * tLead;
+              const launchAng = Math.atan2(leadY - ship.y, leadX - ship.x);
+              const launchSpeed = 28.0;
+              const spawnX = ship.x + Math.cos(launchAng) * 8;
+              const spawnY = ship.y + Math.sin(launchAng) * 8;
+              spaceNukes.push({
+                x: spawnX,
+                y: spawnY,
+                vx: Math.cos(launchAng) * launchSpeed,
+                vy: Math.sin(launchAng) * launchSpeed,
+                angle: launchAng,
+                targetComet: hc,
+                trail: [],
+                ageMs: 0,
+                sourceShip: ship,
+              });
+              playCelestialTierSound('fling', sfxVolumeRef.current);
+              ripples.push({
+                x: spawnX,
+                y: spawnY,
+                radius: 2,
+                maxRadius: 28,
+                alpha: 0.9,
+                speed: 3.4,
+                lineWidth: 1.6,
+                color: '#fbbf24',
+              });
+              for (let sp = 0; sp < 6; sp++) {
+                const ang = launchAng + Math.PI + (Math.random() - 0.5) * 0.9;
+                sparks.push({
+                  x: spawnX,
+                  y: spawnY,
+                  vx: Math.cos(ang) * (Math.random() * 1.8 + 0.6),
+                  vy: Math.sin(ang) * (Math.random() * 1.8 + 0.6),
+                  alpha: 0.85,
+                  size: 1.3,
+                  color: sp % 2 === 0 ? '#fbbf24' : '#ef4444',
+                });
+              }
+              firedHyperNuke = true;
+              break;
+            }
+          }
+
+          if (!firedHyperNuke && ship.microNukeCooldownMs <= 0) {
+            const shipSpd = Math.hypot(ship.vx, ship.vy) || 1;
+            const fx = ship.vx / shipSpd;
+            const fy = ship.vy / shipSpd;
+            let bestStdComet: Comet | null = null;
+            let bestStdForward = Infinity;
+
+            for (let c = 0; c < comets.length; c++) {
+              const sc = comets[c];
+              if (sc.specialType || sc.isHyperFast || sc.isHeld || sc.isBreakingApart) continue;
+              if (spaceNukes.some((n) => n.targetComet === sc)) continue;
+              const cPos = getCometPos(sc, dynamicCenterX, dynamicCenterY);
+              const rx = cPos.x - ship.x;
+              const ry = cPos.y - ship.y;
+              const forward = rx * fx + ry * fy;
+              const perp = Math.abs(rx * fy - ry * fx);
+              if (forward > 3 && forward <= 44 && perp <= sc.size + 8.5) {
+                if (forward < bestStdForward) {
+                  bestStdForward = forward;
+                  bestStdComet = sc;
+                }
+              }
+            }
+
+            if (bestStdComet) {
+              const cPos = getCometPos(bestStdComet, dynamicCenterX, dynamicCenterY);
+              const launchAng = Math.atan2(cPos.y - ship.y, cPos.x - ship.x);
+              const launchSpeed = 19.0;
+              const spawnX = ship.x + Math.cos(launchAng) * 7;
+              const spawnY = ship.y + Math.sin(launchAng) * 7;
+              spaceNukes.push({
+                x: spawnX,
+                y: spawnY,
+                vx: Math.cos(launchAng) * launchSpeed,
+                vy: Math.sin(launchAng) * launchSpeed,
+                angle: launchAng,
+                targetComet: bestStdComet,
+                trail: [],
+                ageMs: 0,
+                isSmallNuke: true,
+                sourceShip: ship,
+              });
+              ship.microNukeCooldownMs = 950;
+              playCelestialTierSound('fling', sfxVolumeRef.current);
+            }
           }
         }
 
@@ -4874,15 +11248,602 @@ export default function App() {
         ctx.restore();
         ctx.shadowBlur = 0;
 
-        // Discard when fully out of view beyond the entire page
+        // Discard when fully out of view beyond the entire page (and schedule 1m return if departing terraform ship)
         if (
           ship.x < -120 ||
           ship.x > width + 120 ||
           ship.y < -120 ||
           ship.y > height + 120
         ) {
+          if (ship.isTerraformShip && !ship.isReturning && ship.targetPlanetId !== undefined) {
+            pendingReturnShips.push({
+              targetPlanetId: ship.targetPlanetId,
+              remainingMs: 60000,
+              exitAngle: Math.atan2(ship.y - dynamicCenterY, ship.x - dynamicCenterX),
+            });
+          }
           spaceships.splice(s, 1);
         }
+      }
+
+      // 4b. TACTICAL, DEFLECTOR, MICRO & MASSIVE NUCLEAR INTERCEPTOR MISSILES
+      for (let nIdx = spaceNukes.length - 1; nIdx >= 0; nIdx--) {
+        const nuke = spaceNukes[nIdx];
+        nuke.ageMs += 16.67 * ts;
+
+        const target = nuke.targetComet;
+        const targetIdx = comets.indexOf(target);
+        if (targetIdx === -1 || target.isHeld || nuke.ageMs > 2800) {
+          spaceNukes.splice(nIdx, 1);
+          continue;
+        }
+        if (nuke.sourceBody && (comets.indexOf(nuke.sourceBody) === -1 || nuke.sourceBody.isHeld)) {
+          spaceNukes.splice(nIdx, 1);
+          continue;
+        }
+
+        const tPos = getCometPos(target, dynamicCenterX, dynamicCenterY);
+        let tx = tPos.x;
+        let ty = tPos.y;
+        let targetHitR = target.size;
+        let targetMoonIdx = -1;
+
+        if (nuke.nukeMode === 'moon_debris') {
+          if (!target.moons || target.moons.length === 0) {
+            spaceNukes.splice(nIdx, 1);
+            continue;
+          }
+          targetMoonIdx = target.moons.findIndex((m) => m.moonId === nuke.targetMoonId);
+          if (targetMoonIdx === -1) {
+            spaceNukes.splice(nIdx, 1);
+            continue;
+          }
+          const targetMoon = target.moons[targetMoonIdx];
+          const mPos = getGasGiantMoonPos(target, tPos.x, tPos.y, targetMoon);
+          tx = mPos.x;
+          ty = mPos.y;
+          targetHitR = targetMoon.size;
+        }
+
+        const toTx = tx - nuke.x;
+        const toTy = ty - nuke.y;
+        const distToTarget = Math.hypot(toTx, toTy) || 1;
+        const nukeSpeed = nuke.isMassive
+          ? 15.5
+          : nuke.isSmallNuke
+            ? 19.2
+            : target.isHyperFast
+              ? 29.0
+              : 18.5;
+        let desiredVx = (toTx / distToTarget) * nukeSpeed;
+        let desiredVy = (toTy / distToTarget) * nukeSpeed;
+
+        // Obstacle avoidance: gently curve around Central Black Hole & any intervening celestial bodies until reaching target
+        const dirX = toTx / distToTarget;
+        const dirY = toTy / distToTarget;
+        let avoidX = 0;
+        let avoidY = 0;
+
+        const cDx = dynamicCenterX - nuke.x;
+        const cDy = dynamicCenterY - nuke.y;
+        const cProj = cDx * dirX + cDy * dirY;
+        const cSafeR = EVENT_HORIZON_R + 28;
+        if (cProj > 0 && cProj < distToTarget - 6) {
+          const cCross = cDx * dirY - cDy * dirX;
+          if (Math.abs(cCross) < cSafeR) {
+            const sideSign = cCross >= 0 ? -1 : 1;
+            const urgency = (cSafeR - Math.abs(cCross)) / cSafeR;
+            avoidX += -dirY * sideSign * urgency * nukeSpeed * 1.1;
+            avoidY += dirX * sideSign * urgency * nukeSpeed * 1.1;
+          }
+        }
+
+        for (let ob = 0; ob < comets.length; ob++) {
+          const obs = comets[ob];
+          if (!obs || !obs.specialType || obs === target || obs === nuke.sourceBody || obs.isHeld) continue;
+          const oPos = getCometPos(obs, dynamicCenterX, dynamicCenterY);
+          const oDx = oPos.x - nuke.x;
+          const oDy = oPos.y - nuke.y;
+          const oProj = oDx * dirX + oDy * dirY;
+          const oSafeR = obs.size + 24;
+          if (oProj > 0 && oProj < distToTarget - 6) {
+            const oCross = oDx * dirY - oDy * dirX;
+            if (Math.abs(oCross) < oSafeR) {
+              const sideSign = oCross >= 0 ? -1 : 1;
+              const urgency = (oSafeR - Math.abs(oCross)) / oSafeR;
+              avoidX += -dirY * sideSign * urgency * nukeSpeed * 1.05;
+              avoidY += dirX * sideSign * urgency * nukeSpeed * 1.05;
+            }
+          }
+        }
+
+        desiredVx += avoidX;
+        desiredVy += avoidY;
+
+        const steer = target.isHyperFast ? Math.min(0.88, 0.62 * ts) : Math.min(0.65, 0.42 * ts);
+        nuke.vx += (desiredVx - nuke.vx) * steer;
+        nuke.vy += (desiredVy - nuke.vy) * steer;
+
+        const curSpd = Math.hypot(nuke.vx, nuke.vy) || 1;
+        nuke.vx = (nuke.vx / curSpd) * nukeSpeed;
+        nuke.vy = (nuke.vy / curSpd) * nukeSpeed;
+        nuke.angle = Math.atan2(nuke.vy, nuke.vx);
+
+        const prevNx = nuke.x;
+        const prevNy = nuke.y;
+        nuke.x += nuke.vx * ts;
+        nuke.y += nuke.vy * ts;
+
+        const segDx = nuke.x - prevNx;
+        const segDy = nuke.y - prevNy;
+        const segLenSq = segDx * segDx + segDy * segDy;
+        const tSeg = segLenSq > 0.001 ? Math.max(0, Math.min(1, ((tx - prevNx) * segDx + (ty - prevNy) * segDy) / segLenSq)) : 1;
+        const postDist = Math.hypot(tx - (prevNx + segDx * tSeg), ty - (prevNy + segDy * tSeg));
+        let immediateDanger = false;
+        if (nuke.sourceBody) {
+          const srcPos = getCometPos(nuke.sourceBody, dynamicCenterX, dynamicCenterY);
+          immediateDanger = Math.hypot(tx - srcPos.x, ty - srcPos.y) <= nuke.sourceBody.size + targetHitR + 14;
+        } else if (nuke.sourceShip && !nuke.sourceShip.isHeld) {
+          immediateDanger = Math.hypot(tx - nuke.sourceShip.x, ty - nuke.sourceShip.y) <= (nuke.isSmallNuke ? targetHitR + 12 : 26);
+        } else if (!nuke.isSmallNuke) {
+          immediateDanger = spaceships.some(
+            (sh) => !sh.isHeld && Math.hypot(tx - sh.x, ty - sh.y) <= 26
+          );
+        }
+
+        const hitThreshold = nuke.isMassive
+          ? targetHitR + 10
+          : nuke.isSmallNuke
+            ? Math.max(8, targetHitR + 6)
+            : nuke.nukeMode === 'deflect_red' || nuke.nukeMode === 'ice_dust'
+              ? targetHitR + 9
+              : 24;
+
+        if (postDist <= hitThreshold || immediateDanger) {
+          const bx = tx;
+          const by = ty;
+
+          if (nuke.nukeMode === 'deflect_red') {
+            // Deflector nuke impact: alters Red Planet trajectory & shields Living Earth without destroying Red Planet
+            playCelestialTierSound('supernova', sfxVolumeRef.current);
+            ripples.push(
+              { x: bx, y: by, radius: 5, maxRadius: 92, alpha: 0.96, speed: 5.4, lineWidth: 3.0, color: '#fbbf24' },
+              { x: bx, y: by, radius: 7, maxRadius: 68, alpha: 0.9, speed: 4.2, lineWidth: 2.2, color: '#ef4444' }
+            );
+            for (let sp = 0; sp < 16; sp++) {
+              const ang = (Math.PI * 2 * sp) / 16 + (Math.random() - 0.5) * 0.25;
+              const spd = 1.8 + Math.random() * 4.0;
+              sparks.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 0.95,
+                size: 1.7,
+                color: sp % 2 === 0 ? '#fbbf24' : '#ef4444',
+              });
+            }
+            const srcPos = nuke.sourceBody
+              ? getCometPos(nuke.sourceBody, dynamicCenterX, dynamicCenterY)
+              : { x: nuke.x - nuke.vx, y: nuke.y - nuke.vy };
+            const awayX = bx - srcPos.x;
+            const awayY = by - srcPos.y;
+            const awayD = Math.hypot(awayX, awayY) || 1;
+            const nx = awayX / awayD;
+            const ny = awayY / awayD;
+            const txSide = -ny;
+            const tySide = nx;
+
+            target.passThroughUntil = now + 850;
+            if (target.isFlinging) {
+              target.flingVx = (target.flingVx || 0) + nx * 3.8 + txSide * 2.4;
+              target.flingVy = (target.flingVy || 0) + ny * 3.8 + tySide * 2.4;
+            } else {
+              const tRx = bx - dynamicCenterX;
+              const tRy = by - dynamicCenterY;
+              const radSign = tRx * nx + tRy * ny >= 0 ? 1 : -1;
+              target.radius = Math.max(TIDAL_DISRUPTION_R + 16, target.radius + radSign * 22);
+              target.perturbX += nx * 18 + txSide * 14;
+              target.perturbY += ny * 18 + tySide * 14;
+              target.speed = -target.speed;
+              target.angle += (Math.random() > 0.5 ? 1 : -1) * 0.16;
+            }
+            target.pulseAnim = 1.0;
+            spaceNukes.splice(nIdx, 1);
+            continue;
+          }
+
+          if (nuke.nukeMode === 'moon_debris') {
+            // Vaporizes incoming moon into debris AND slightly enlarges Gas Giant / Super Gas Giant's rings
+            const targetMoonObj = target.moons && targetMoonIdx !== -1 ? target.moons[targetMoonIdx] : undefined;
+            const isHotMoonTarget = Boolean(targetMoonObj?.isHotRed);
+            const isWaterMoonTarget = Boolean(targetMoonObj?.hasWater && !isHotMoonTarget);
+            playCelestialTierSound('supernova', sfxVolumeRef.current);
+            ripples.push(
+              { x: bx, y: by, radius: 5, maxRadius: 115, alpha: 1.0, speed: 7.0, lineWidth: 3.8, color: '#ffffff' },
+              { x: bx, y: by, radius: 7, maxRadius: 180, alpha: 0.95, speed: 5.6, lineWidth: 3.2, color: isWaterMoonTarget ? '#38bdf8' : '#fbbf24' },
+              { x: bx, y: by, radius: 8, maxRadius: 220, alpha: 0.88, speed: 4.6, lineWidth: 2.4, color: isWaterMoonTarget ? '#7dd3fc' : '#ef4444' }
+            );
+            const mColors = isHotMoonTarget
+              ? ['#ffffff', '#fbbf24', '#f97316', '#ef4444', '#dc2626']
+              : isWaterMoonTarget
+                ? ['#e0f2fe', '#bae6fd', '#7dd3fc', '#38bdf8', '#fbbf24', '#ffffff']
+                : ['#ffffff', '#fef08a', '#fbbf24', '#f97316', '#ef4444', '#ffe4e6'];
+            for (let sp = 0; sp < 34; sp++) {
+              const ang = (Math.PI * 2 * sp) / 34 + (Math.random() - 0.5) * 0.25;
+              const spd = 2.2 + Math.random() * 5.6;
+              sparks.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 1.0,
+                size: Math.random() * 2.2 + 1.2,
+                color: mColors[sp % mColors.length],
+              });
+            }
+            for (let db = 0; db < 14; db++) {
+              const ang = (Math.PI * 2 * db) / 14 + (Math.random() - 0.5) * 0.35;
+              const spd = 1.6 + Math.random() * 3.8;
+              breakupDebris.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 0.96,
+                size: Math.random() * 2.0 + 1.2,
+                color: isHotMoonTarget
+                  ? db % 3 === 0
+                    ? '#dc2626'
+                    : db % 3 === 1
+                      ? '#ef4444'
+                      : '#f97316'
+                  : isWaterMoonTarget
+                    ? db % 3 === 0
+                      ? '#0ea5e9'
+                      : db % 3 === 1
+                        ? '#38bdf8'
+                        : '#7dd3fc'
+                    : db % 2 === 0
+                      ? '#ffe4e6'
+                      : '#f87171',
+              });
+            }
+            if (target.moons && targetMoonIdx !== -1) {
+              target.moons.splice(targetMoonIdx, 1);
+            }
+            target.hasNoRings = false;
+            target.ringRadius = Math.min(target.size * 2.75, Math.max(27, target.ringRadius || 27) + 3.2);
+            target.pulseAnim = 1.0;
+            spaceNukes.splice(nIdx, 1);
+            continue;
+          }
+
+          if (nuke.nukeMode === 'ice_dust') {
+            // Bomb shatters Ice Planet into glistening ice dust that drifts back & lands on Living Earth
+            playCelestialTierSound('absorb', sfxVolumeRef.current);
+            ripples.push(
+              { x: bx, y: by, radius: 4, maxRadius: 88, alpha: 0.96, speed: 5.2, lineWidth: 2.8, color: '#bae6fd' },
+              { x: bx, y: by, radius: 6, maxRadius: 60, alpha: 0.9, speed: 4.0, lineWidth: 2.0, color: '#ffffff' }
+            );
+            for (let sp = 0; sp < 16; sp++) {
+              const ang = (Math.PI * 2 * sp) / 16 + (Math.random() - 0.5) * 0.3;
+              sparks.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * (1.2 + Math.random() * 2.8),
+                vy: Math.sin(ang) * (1.2 + Math.random() * 2.8),
+                alpha: 0.94,
+                size: 1.5,
+                color: sp % 2 === 0 ? '#ffffff' : '#bae6fd',
+              });
+            }
+            if (nuke.sourceBody && comets.indexOf(nuke.sourceBody) !== -1) {
+              for (let idu = 0; idu < 18; idu++) {
+                const ang = (Math.PI * 2 * idu) / 18 + (Math.random() - 0.5) * 0.35;
+                const burstSpd = 1.4 + Math.random() * 2.2;
+                iceDustParticles.push({
+                  x: bx + Math.cos(ang) * 3,
+                  y: by + Math.sin(ang) * 3,
+                  vx: Math.cos(ang) * burstSpd,
+                  vy: Math.sin(ang) * burstSpd,
+                  size: 1.3 + Math.random() * 1.1,
+                  alpha: 0.95,
+                  color: idu % 3 === 0 ? '#ffffff' : idu % 3 === 1 ? '#e0f2fe' : '#bae6fd',
+                  targetBody: nuke.sourceBody,
+                  ageMs: 0,
+                });
+              }
+            }
+            comets.splice(targetIdx, 1);
+            spaceNukes.splice(nIdx, 1);
+            continue;
+          }
+
+          if (nuke.isSmallNuke) {
+            // Compact spaceship micro-nuke detonation destroying intervening standard comet
+            playCelestialTierSound('fling', sfxVolumeRef.current);
+            ripples.push(
+              { x: bx, y: by, radius: 2, maxRadius: 48, alpha: 0.96, speed: 5.0, lineWidth: 2.2, color: '#fbbf24' },
+              { x: bx, y: by, radius: 3, maxRadius: 34, alpha: 0.9, speed: 4.0, lineWidth: 1.6, color: '#ffffff' }
+            );
+            for (let sp = 0; sp < 14; sp++) {
+              const ang = (Math.PI * 2 * sp) / 14 + (Math.random() - 0.5) * 0.3;
+              const spd = 1.4 + Math.random() * 3.2;
+              sparks.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 0.95,
+                size: 1.4,
+                color: sp % 3 === 0 ? '#ffffff' : sp % 3 === 1 ? '#fbbf24' : '#f97316',
+              });
+            }
+            if (target.isPermanent || comets.length > initialCometCount) {
+              comets.splice(targetIdx, 1);
+            } else {
+              target.radius = maxDimension;
+              target.originalRadius = maxDimension;
+              target.angle = Math.random() * Math.PI * 2;
+              target.size = target.originalSize;
+              target.alpha = Math.random() * 0.5 + 0.25;
+              target.speed = 0.002 + Math.random() * 0.003;
+              target.perturbX = 0;
+              target.perturbY = 0;
+              target.isBreakingApart = false;
+              target.destructionProgress = 0;
+            }
+            spaceNukes.splice(nIdx, 1);
+            continue;
+          }
+
+          playCelestialTierSound('supernova', sfxVolumeRef.current);
+
+          if (nuke.isMassive) {
+            // Massive planetary thermonuclear detonation destroying incoming regular Earth or detached Moon!
+            const isDetachedMoon = Boolean(target.isRedWhiteMoon);
+            const isHotMoon = Boolean(target.isHotRedMoon);
+            const isWaterMoon = Boolean(target.isWaterMoon && !isHotMoon);
+            ripples.push(
+              { x: bx, y: by, radius: 5, maxRadius: 135, alpha: 1.0, speed: 7.8, lineWidth: 4.4, color: '#ffffff' },
+              { x: bx, y: by, radius: 7, maxRadius: 215, alpha: 0.96, speed: 6.2, lineWidth: 3.8, color: '#fbbf24' },
+              { x: bx, y: by, radius: 9, maxRadius: 270, alpha: 0.9, speed: 5.0, lineWidth: 3.0, color: '#ef4444' },
+              {
+                x: bx,
+                y: by,
+                radius: 6,
+                maxRadius: 165,
+                alpha: 0.9,
+                speed: 5.5,
+                lineWidth: 2.4,
+                color: isHotMoon ? '#dc2626' : isWaterMoon ? '#38bdf8' : isDetachedMoon ? '#f8fafc' : '#38bdf8',
+              }
+            );
+            const massiveColors = isHotMoon
+              ? ['#ffffff', '#fef08a', '#fbbf24', '#f97316', '#ef4444', '#dc2626']
+              : isWaterMoon
+                ? ['#e0f2fe', '#bae6fd', '#7dd3fc', '#38bdf8', '#fbbf24', '#ffffff']
+                : isDetachedMoon
+                  ? ['#ffffff', '#f8fafc', '#f1f5f9', '#fef08a', '#fbbf24', '#ef4444']
+                  : ['#ffffff', '#fef08a', '#fbbf24', '#f97316', '#ef4444', '#38bdf8'];
+            for (let sp = 0; sp < 44; sp++) {
+              const ang = (Math.PI * 2 * sp) / 44 + (Math.random() - 0.5) * 0.25;
+              const spd = 2.4 + Math.random() * 6.4;
+              sparks.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 1.0,
+                size: Math.random() * 2.6 + 1.3,
+                color: massiveColors[sp % massiveColors.length],
+              });
+            }
+            for (let db = 0; db < 14; db++) {
+              const ang = (Math.PI * 2 * db) / 14 + (Math.random() - 0.5) * 0.35;
+              const spd = 2.0 + Math.random() * 4.5;
+              breakupDebris.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 0.95,
+                size: Math.random() * 2.2 + 1.2,
+                color: isHotMoon
+                  ? db % 3 === 0
+                    ? '#dc2626'
+                    : db % 3 === 1
+                      ? '#ef4444'
+                      : '#f97316'
+                  : isWaterMoon
+                    ? db % 3 === 0
+                      ? '#0ea5e9'
+                      : db % 3 === 1
+                        ? '#38bdf8'
+                        : '#7dd3fc'
+                    : isDetachedMoon
+                      ? db % 2 === 0
+                        ? '#ffffff'
+                        : '#f1f5f9'
+                      : db % 2 === 0
+                        ? '#38bdf8'
+                        : '#22c55e',
+              });
+            }
+          } else {
+            // Tactical nuke vs. Hyper-Fast Comet (if launched by Living Earth, lower shield afterwards)
+            if (nuke.sourceBody?.isLivingEarth && target.isHyperFast) {
+              nuke.sourceBody.shieldTimerMs = 0;
+            }
+            ripples.push(
+              {
+                x: bx,
+                y: by,
+                radius: 4,
+                maxRadius: 95,
+                alpha: 1.0,
+                speed: 7.5,
+                lineWidth: 4.0,
+                color: '#ffffff',
+              },
+              {
+                x: bx,
+                y: by,
+                radius: 6,
+                maxRadius: 155,
+                alpha: 0.96,
+                speed: 5.8,
+                lineWidth: 3.4,
+                color: '#fbbf24',
+              },
+              {
+                x: bx,
+                y: by,
+                radius: 8,
+                maxRadius: 200,
+                alpha: 0.88,
+                speed: 4.6,
+                lineWidth: 2.6,
+                color: '#f97316',
+              },
+              {
+                x: bx,
+                y: by,
+                radius: 5,
+                maxRadius: 120,
+                alpha: 0.9,
+                speed: 5.2,
+                lineWidth: 2.2,
+                color: '#00f2fe',
+              }
+            );
+
+            const nukeColors = ['#ffffff', '#fef08a', '#fbbf24', '#f97316', '#ef4444', '#e0ffff'];
+            for (let sp = 0; sp < 32; sp++) {
+              const ang = (Math.PI * 2 * sp) / 32 + (Math.random() - 0.5) * 0.25;
+              const spd = 2.2 + Math.random() * 5.8;
+              sparks.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 1.0,
+                size: Math.random() * 2.4 + 1.2,
+                color: nukeColors[sp % nukeColors.length],
+              });
+            }
+
+            for (let db = 0; db < 10; db++) {
+              const ang = (Math.PI * 2 * db) / 10 + (Math.random() - 0.5) * 0.35;
+              const spd = 1.8 + Math.random() * 4.0;
+              breakupDebris.push({
+                x: bx,
+                y: by,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                alpha: 0.95,
+                size: Math.random() * 2.0 + 1.2,
+                color: db % 2 === 0 ? '#e0ffff' : '#00f2fe',
+              });
+            }
+
+            // Gentle blast push on nearby free-floating sparks and debris (leaving ships safe)
+            for (let sp = 0; sp < sparks.length; sp++) {
+              const sObj = sparks[sp];
+              const sdx = sObj.x - bx;
+              const sdy = sObj.y - by;
+              const sd = Math.hypot(sdx, sdy);
+              if (sd > 2 && sd < 115) {
+                const push = ((115 - sd) / 115) * 2.2;
+                sObj.vx += (sdx / sd) * push;
+                sObj.vy += (sdy / sd) * push;
+              }
+            }
+            for (let db = 0; db < breakupDebris.length; db++) {
+              const dObj = breakupDebris[db];
+              const ddx = dObj.x - bx;
+              const ddy = dObj.y - by;
+              const dd = Math.hypot(ddx, ddy);
+              if (dd > 2 && dd < 115) {
+                const push = ((115 - dd) / 115) * 1.8;
+                dObj.vx += (ddx / dd) * push;
+                dObj.vy += (ddy / dd) * push;
+              }
+            }
+          }
+
+          comets.splice(targetIdx, 1);
+          spaceNukes.splice(nIdx, 1);
+          continue;
+        }
+
+        // Fiery missile exhaust trail
+        const trailScale = nuke.isMassive ? 1.6 : nuke.isSmallNuke ? 0.62 : 1.0;
+        nuke.trail.push({
+          x: nuke.x - Math.cos(nuke.angle) * 4.5 * trailScale,
+          y: nuke.y - Math.sin(nuke.angle) * 4.5 * trailScale,
+          alpha: 0.94,
+          size: 2.1 * trailScale,
+        });
+        for (let t = nuke.trail.length - 1; t >= 0; t--) {
+          const tr = nuke.trail[t];
+          ctx.globalAlpha = tr.alpha * vortexRevealAlpha;
+          drawGlowDot(
+            tr.x,
+            tr.y,
+            tr.size,
+            t % 2 === 0 ? '#fbbf24' : '#f97316',
+            '#ef4444',
+            7
+          );
+          tr.alpha *= decay88;
+          tr.size *= decay95;
+          if (tr.alpha < 0.04) {
+            nuke.trail.splice(t, 1);
+          }
+        }
+
+        // Draw nuclear warhead missile
+        const warheadScale = nuke.isMassive ? 1.65 : nuke.isSmallNuke ? 0.62 : 1.0;
+        ctx.globalAlpha = vortexRevealAlpha;
+        ctx.save();
+        ctx.translate(nuke.x, nuke.y);
+        ctx.rotate(nuke.angle);
+        ctx.scale(warheadScale, warheadScale);
+
+        // Missile fuselage
+        ctx.beginPath();
+        ctx.moveTo(5.5, 0);
+        ctx.lineTo(-3.5, -2.1);
+        ctx.lineTo(-2.5, 0);
+        ctx.lineTo(-3.5, 2.1);
+        ctx.closePath();
+        ctx.fillStyle = '#f8fafc';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#f97316';
+        ctx.fill();
+
+        // Crimson nuclear warhead nose cone
+        ctx.beginPath();
+        ctx.moveTo(5.8, 0);
+        ctx.lineTo(1.8, -1.2);
+        ctx.lineTo(1.8, 1.2);
+        ctx.closePath();
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+
+        // Booster flame
+        ctx.beginPath();
+        ctx.moveTo(-2.6, -1.2);
+        ctx.lineTo(-6.8 - Math.random() * 2.5, 0);
+        ctx.lineTo(-2.6, 1.2);
+        ctx.closePath();
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+
+        ctx.restore();
+        ctx.shadowBlur = 0;
       }
 
       // 5. GRAVITATIONAL HOLD & STASIS LOCK INDICATOR
@@ -4977,6 +11938,90 @@ export default function App() {
 
         if (d.alpha < 0.02 || Math.hypot(d.x - dynamicCenterX, d.y - dynamicCenterY) < EVENT_HORIZON_R) {
           breakupDebris.splice(i, 1);
+        }
+      }
+
+      // 6A. ICE DUST PARTICLES (From Living Earth bombing Ice Planet -> curves & lands on Living Earth)
+      for (let i = iceDustParticles.length - 1; i >= 0; i--) {
+        const ip = iceDustParticles[i];
+        ip.ageMs += 16.67 * ts;
+        const hostIdx = comets.indexOf(ip.targetBody);
+        if (hostIdx === -1) {
+          ip.x += ip.vx * ts;
+          ip.y += ip.vy * ts;
+          ip.alpha *= decay90;
+          ctx.globalAlpha = ip.alpha * vortexRevealAlpha;
+          drawGlowDot(ip.x, ip.y, ip.size, ip.color, '#bae6fd', 5);
+          if (ip.alpha < 0.04) {
+            iceDustParticles.splice(i, 1);
+          }
+          continue;
+        }
+
+        const hostPos = getCometPos(ip.targetBody, dynamicCenterX, dynamicCenterY);
+        const hDx = hostPos.x - ip.x;
+        const hDy = hostPos.y - ip.y;
+        const hDist = Math.hypot(hDx, hDy) || 1;
+        if (ip.ageMs < 150) {
+          ip.vx *= decay92;
+          ip.vy *= decay92;
+        } else {
+          const pullSpd = Math.min(8.5, 4.2 + ip.ageMs * 0.004);
+          const desVx = (hDx / hDist) * pullSpd;
+          const desVy = (hDy / hDist) * pullSpd;
+          const steer = Math.min(0.32, 0.14 * ts);
+          ip.vx += (desVx - ip.vx) * steer;
+          ip.vy += (desVy - ip.vy) * steer;
+        }
+        ip.x += ip.vx * ts;
+        ip.y += ip.vy * ts;
+
+        ctx.globalAlpha = ip.alpha * vortexRevealAlpha;
+        drawGlowDot(ip.x, ip.y, ip.size, ip.color, '#7dd3fc', 6);
+
+        if (hDist <= ip.targetBody.size + 2.5 || ip.ageMs > 4500) {
+          ip.targetBody.pulseAnim = Math.max(ip.targetBody.pulseAnim || 0, 0.36);
+          sparks.push({
+            x: hostPos.x + ((ip.x - hostPos.x) / hDist) * ip.targetBody.size,
+            y: hostPos.y + ((ip.y - hostPos.y) / hDist) * ip.targetBody.size,
+            vx: (Math.random() - 0.5) * 1.1,
+            vy: (Math.random() - 0.5) * 1.1,
+            alpha: 0.85,
+            size: 1.2,
+            color: '#e0f2fe',
+          });
+          iceDustParticles.splice(i, 1);
+        }
+      }
+
+      // 6B. DOMINANCE LASER BEAMS (Large Living Earth cleaving regular Gas Giants)
+      for (let lb = laserBeams.length - 1; lb >= 0; lb--) {
+        const beam = laserBeams[lb];
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = beam.alpha * vortexRevealAlpha;
+        ctx.beginPath();
+        ctx.moveTo(beam.x1, beam.y1);
+        ctx.lineTo(beam.x2, beam.y2);
+        ctx.strokeStyle = beam.color;
+        ctx.lineWidth = beam.width * 2.2;
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = beam.color;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(beam.x1, beam.y1);
+        ctx.lineTo(beam.x2, beam.y2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.2, beam.width * 0.7);
+        ctx.shadowBlur = 6;
+        ctx.shadowColor = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+
+        beam.alpha *= decay88;
+        if (beam.alpha < 0.03) {
+          laserBeams.splice(lb, 1);
         }
       }
       ctx.globalAlpha = vortexRevealAlpha;
@@ -5278,7 +12323,7 @@ export default function App() {
       <canvas id="vortex-canvas" ref={canvasRef} />
 
       {/* FIXED TOP-LEFT SLEEK GAMING / MECHANICS GUIDE BUTTON */}
-      <div data-ui-control="true" className="fixed top-4 left-4 min-[430px]:top-5 min-[430px]:left-5 sm:top-6 sm:left-10 z-50 flex items-center gap-2.5 hud-scale-top-left">
+      <div data-ui-control="true" className="fixed top-4 left-4 min-[430px]:top-5 min-[430px]:left-5 sm:top-6 sm:left-[46px] z-50 flex items-center gap-2.5 hud-scale-top-left">
         <button
           onClick={() => {
             setIsGuideOpen(true);
@@ -5478,7 +12523,7 @@ export default function App() {
                   </div>
                   <div className="flex items-start gap-2 sm:gap-2.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400/80 mt-1.5 sm:mt-2 shrink-0" />
-                    <span><strong className="text-white">Hawking Stars & Accretions:</strong> Singularities feasting within stellar hearts, shrouded in accretion halos. waiting for the void, one sun upon another sun.</span>
+                    <span><strong className="text-white">Hawking Stars & Accretions:</strong> Singularities feasting within stellar hearts, shrouded in accretion halos. Waiting for the void, one sun upon another sun.</span>
                   </div>
                   <div className="flex items-start gap-2 sm:gap-2.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400/80 mt-1.5 sm:mt-2 shrink-0" />
