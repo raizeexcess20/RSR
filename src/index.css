@@ -170,8 +170,21 @@ html.mobile-hud-lg .guide-backdrop {
   animation: violent-pulse 3.8s ease-in-out infinite;
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .animate-drop-in {
   animation: drop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.18s ease-out forwards;
 }
 
 /* Miniature Black Hole Energy Pulse (subtle breathing cyan outline & contained aura) */
@@ -201,43 +214,23 @@ html.mobile-hud-lg .guide-backdrop {
   animation-play-state: paused !important;
 }
 
-/* Custom Range Slider */
-input[type=range] {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
+/* Blurry transparent acrylic pause veil when tab-switched, blurred, or context-menu open */
+.acrylic-pause-overlay {
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(12, 18, 30, 0.34) 0%,
+    rgba(5, 8, 15, 0.52) 100%
+  );
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
 }
 
-input[type=range]::-webkit-slider-track {
-  height: 3px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 2px;
+html.mobile-hud-lg .acrylic-pause-overlay {
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
 }
 
-input[type=range]::-moz-range-track {
-  height: 3px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 2px;
-}
-
-input[type=range]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 10px;
-  width: 10px;
-  border-radius: 50%;
-  background: #ffffff;
-  cursor: pointer;
-  margin-top: -3.5px;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
-}
-
-input[type=range]::-moz-range-thumb {
-  height: 10px;
-  width: 10px;
-  border-radius: 50%;
-  border: none;
-  background: #ffffff;
-  cursor: pointer;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
+.acrylic-paused-anim,
+.acrylic-paused-anim * {
+  animation-play-state: paused !important;
 }
