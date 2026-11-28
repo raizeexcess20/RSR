@@ -5,11 +5,13 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 
-// High-reliability MP3 mirrors (local ./audio/bg-music.mp3 is not bundled):
+// Local same-origin primary audio + high-reliability remote MP3 mirrors:
+const LOCAL_AUDIO_SRC = './audio/bg-music.mp3';
 const REMOTE_AUDIO_SRC = 'https://videotourl.com/audio/1794227419367-d268eb0f-7b84-469e-ac23-91689fc1afc7.mp3';
 const LEGACY_AUDIO_SRC = 'https://mp3tourl.com/audio/1794093400733-af13578f-6773-43fe-8165-a372cf5d54a8.mp3';
-const AUDIO_SOURCES = [REMOTE_AUDIO_SRC, LEGACY_AUDIO_SRC];
+const AUDIO_SOURCES = [LOCAL_AUDIO_SRC, REMOTE_AUDIO_SRC, LEGACY_AUDIO_SRC];
 
+const LOCAL_DISCORD_ICON = './assets/discord-icon.png';
 const DISCORD_INVITE_API = 'https://discord.com/api/v9/invites/JvsWrsCDyK?with_counts=true';
 
 interface DiscordCommunityData {
@@ -824,10 +826,10 @@ export default function App() {
   const timeTrackRef = useRef<HTMLDivElement | null>(null);
   const isDraggingTimeRef = useRef(false);
 
-  // Live community statistics with resilient defaults
+  // Live community statistics with resilient local-first defaults
   const [discordData, setDiscordData] = useState<DiscordCommunityData>({
     name: 'Agartha',
-    avatarUrl: 'https://cdn.discordapp.com/icons/1454504133716349031/5862fe097ae61ac2c28600b7d0bbeecf.png?size=256',
+    avatarUrl: LOCAL_DISCORD_ICON,
     onlineCount: 54,
   });
 
@@ -837,11 +839,14 @@ export default function App() {
 
   const userExplicitlyPausedRef = useRef(false);
   const hasEverPlayedRef = useRef(false);
+  const verifiedRemoteAvatarRef = useRef<string | null>(null);
+  const failedRemoteAvatarSetRef = useRef<Set<string>>(new Set());
 
   // Fetch real-time Discord stats every 15 seconds
   useEffect(() => {
     let cancelled = false;
     let activeController: AbortController | null = null;
+    let preloadImg: HTMLImageElement | null = null;
     const fetchDiscordStats = () => {
       activeController?.abort();
       const controller = new AbortController();
@@ -856,21 +861,55 @@ export default function App() {
           if (data && data.guild) {
             const guildId = data.guild.id || '1454504133716349031';
             const iconHash = data.guild.icon;
-            const avatar = iconHash
+            const remoteAvatar = iconHash
               ? `https://cdn.discordapp.com/icons/${guildId}/${iconHash}.png?size=256`
-              : 'https://cdn.discordapp.com/icons/1454504133716349031/5862fe097ae61ac2c28600b7d0bbeecf.png?size=256';
+              : null;
             const nextName = data.guild.name || 'Agartha';
             const nextOnline = data.approximate_presence_count ?? 54;
+            const preferredAvatar =
+              remoteAvatar && verifiedRemoteAvatarRef.current === remoteAvatar
+                ? remoteAvatar
+                : LOCAL_DISCORD_ICON;
 
             setDiscordData((prev) =>
-              prev.name === nextName && prev.avatarUrl === avatar && prev.onlineCount === nextOnline
+              prev.name === nextName && prev.avatarUrl === preferredAvatar && prev.onlineCount === nextOnline
                 ? prev
                 : {
                     name: nextName,
-                    avatarUrl: avatar,
+                    avatarUrl: preferredAvatar,
                     onlineCount: nextOnline,
                   }
             );
+
+            if (
+              remoteAvatar &&
+              verifiedRemoteAvatarRef.current !== remoteAvatar &&
+              !failedRemoteAvatarSetRef.current.has(remoteAvatar)
+            ) {
+              if (preloadImg) {
+                preloadImg.onload = null;
+                preloadImg.onerror = null;
+              }
+              const img = new Image();
+              preloadImg = img;
+              img.referrerPolicy = 'no-referrer';
+              img.onload = () => {
+                if (cancelled) return;
+                verifiedRemoteAvatarRef.current = remoteAvatar;
+                setDiscordData((prev) =>
+                  prev.avatarUrl === remoteAvatar
+                    ? prev
+                    : {
+                        ...prev,
+                        avatarUrl: remoteAvatar,
+                      }
+                );
+              };
+              img.onerror = () => {
+                failedRemoteAvatarSetRef.current.add(remoteAvatar);
+              };
+              img.src = remoteAvatar;
+            }
           }
         })
         .catch(() => {});
@@ -881,6 +920,10 @@ export default function App() {
     return () => {
       cancelled = true;
       activeController?.abort();
+      if (preloadImg) {
+        preloadImg.onload = null;
+        preloadImg.onerror = null;
+      }
       window.clearInterval(intervalId);
     };
   }, []);
@@ -928,10 +971,17 @@ export default function App() {
   const currentSourceIndexRef = useRef(0);
   const failedSourcesCountRef = useRef(0);
   const isStartingAudioRef = useRef(false);
+  const sourceAttemptIdRef = useRef(0);
+  const handledFailAttemptRef = useRef(-1);
+  const isUnmountingAudioRef = useRef(false);
 
   const tryFallbackAudio = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || isUnmountingAudioRef.current || !audio.getAttribute('src')) return;
+
+    const attemptId = sourceAttemptIdRef.current;
+    if (handledFailAttemptRef.current === attemptId) return;
+    handledFailAttemptRef.current = attemptId;
 
     failedSourcesCountRef.current += 1;
     if (failedSourcesCountRef.current >= AUDIO_SOURCES.length) {
@@ -942,6 +992,7 @@ export default function App() {
 
     currentSourceIndexRef.current = (currentSourceIndexRef.current + 1) % AUDIO_SOURCES.length;
     const nextSrc = AUDIO_SOURCES[currentSourceIndexRef.current];
+    sourceAttemptIdRef.current += 1;
     audio.src = nextSrc;
     audio.load();
 
@@ -958,6 +1009,8 @@ export default function App() {
           const domErr = err as DOMException;
           if (domErr && domErr.name === 'NotAllowedError' && !hasEverPlayedRef.current) {
             setStatusMessage('Click anywhere to enable audio');
+          } else if (domErr && domErr.name !== 'AbortError' && domErr.name !== 'NotAllowedError') {
+            tryFallbackAudio();
           }
         });
     }
@@ -980,13 +1033,24 @@ export default function App() {
     audio.volume = musicVolumeRef.current;
     audio.muted = musicVolumeRef.current === 0;
 
-    // If audio element is errored or uninitialized, reload with current source
-    if (audio.error || !audio.src || audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+    // If audio element is errored, uninitialized, or previously exhausted all mirrors, reload cleanly from primary source
+    const allFailedPreviously = failedSourcesCountRef.current >= AUDIO_SOURCES.length;
+    if (
+      allFailedPreviously ||
+      audio.error ||
+      !audio.getAttribute('src') ||
+      audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+    ) {
+      if (allFailedPreviously) {
+        currentSourceIndexRef.current = 0;
+      }
       failedSourcesCountRef.current = 0;
+      sourceAttemptIdRef.current += 1;
       audio.src = AUDIO_SOURCES[currentSourceIndexRef.current];
       audio.load();
     }
 
+    const attemptId = sourceAttemptIdRef.current;
     try {
       const playPromise = audio.play();
       if (playPromise !== undefined) {
@@ -1005,7 +1069,7 @@ export default function App() {
         }
       } else if (domErr && domErr.name === 'AbortError') {
         // Ignored: interrupted by fresh play/load request
-      } else {
+      } else if (sourceAttemptIdRef.current === attemptId) {
         tryFallbackAudio();
       }
     } finally {
@@ -1366,7 +1430,9 @@ export default function App() {
   }, [startAudio]);
 
   useEffect(() => {
+    isUnmountingAudioRef.current = false;
     return () => {
+      isUnmountingAudioRef.current = true;
       const audio = audioRef.current;
       if (audio) {
         audio.pause();
@@ -17502,6 +17568,19 @@ export default function App() {
                   src={discordData.avatarUrl}
                   alt={discordData.name}
                   referrerPolicy="no-referrer"
+                  onError={() => {
+                    if (discordData.avatarUrl !== LOCAL_DISCORD_ICON) {
+                      failedRemoteAvatarSetRef.current.add(discordData.avatarUrl);
+                      if (verifiedRemoteAvatarRef.current === discordData.avatarUrl) {
+                        verifiedRemoteAvatarRef.current = null;
+                      }
+                      setDiscordData((prev) =>
+                        prev.avatarUrl === LOCAL_DISCORD_ICON
+                          ? prev
+                          : { ...prev, avatarUrl: LOCAL_DISCORD_ICON }
+                      );
+                    }
+                  }}
                   className="w-full h-full object-cover rounded-full"
                 />
               </div>
