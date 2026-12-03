@@ -20,6 +20,117 @@ interface DiscordCommunityData {
   onlineCount: number;
 }
 
+type FaIconName =
+  | 'volume-xmark'
+  | 'volume-low'
+  | 'volume-high'
+  | 'gamepad'
+  | 'xmark'
+  | 'display'
+  | 'mobile-screen'
+  | 'compact-disc'
+  | 'sliders'
+  | 'compass'
+  | 'soundcloud'
+  | 'pause'
+  | 'play'
+  | 'music';
+
+const FA_ICONS: Record<FaIconName, { viewBox: string; aspect: string; d: string }> = {
+  'volume-xmark': {
+    viewBox: '0 0 576 512',
+    aspect: 'aspect-[576/512]',
+    d: 'M301.1 34.8C312.6 40 320 51.4 320 64V448c0 12.6-7.4 24-18.9 29.2s-25 3.1-34.4-5.3L131.8 352H64c-35.3 0-64-28.7-64-64V224c0-35.3 28.7-64 64-64h67.8L266.7 40.1c9.4-8.4 22.9-10.4 34.4-5.3zM425 167l55 55 55-55c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9l-55 55 55 55c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-55-55-55 55c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9l55-55-55-55c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0z',
+  },
+  'volume-low': {
+    viewBox: '0 0 448 512',
+    aspect: 'aspect-[448/512]',
+    d: 'M301.1 34.8C312.6 40 320 51.4 320 64V448c0 12.6-7.4 24-18.9 29.2s-25 3.1-34.4-5.3L131.8 352H64c-35.3 0-64-28.7-64-64V224c0-35.3 28.7-64 64-64h67.8L266.7 40.1c9.4-8.4 22.9-10.4 34.4-5.3zM412.6 181.5C434.1 199.1 448 225.9 448 256s-13.9 56.9-35.4 74.5c-10.3 8.4-25.4 6.8-33.8-3.5s-6.8-25.4 3.5-33.8C393.1 284.4 400 271 400 256s-6.9-28.4-17.7-37.3c-10.3-8.4-11.8-23.5-3.5-33.8s23.5-11.8 33.8-3.5z',
+  },
+  'volume-high': {
+    viewBox: '0 0 640 512',
+    aspect: 'aspect-[640/512]',
+    d: 'M533.6 32.5C598.5 85.3 640 165.8 640 256s-41.5 170.8-106.4 223.5c-10.3 8.4-25.4 6.8-33.8-3.5s-6.8-25.4 3.5-33.8C557.5 398.2 592 331.2 592 256s-34.5-142.2-88.7-186.3c-10.3-8.4-11.8-23.5-3.5-33.8s23.5-11.8 33.8-3.5zM473.1 107c43.2 35.2 70.9 88.9 70.9 149s-27.7 113.8-70.9 149c-10.3 8.4-25.4 6.8-33.8-3.5s-6.8-25.4 3.5-33.8C475.3 341.3 496 301.1 496 256s-20.7-85.3-53.2-111.8c-10.3-8.4-11.8-23.5-3.5-33.8s23.5-11.8 33.8-3.5zm-60.5 74.5C434.1 199.1 448 225.9 448 256s-13.9 56.9-35.4 74.5c-10.3 8.4-25.4 6.8-33.8-3.5s-6.8-25.4 3.5-33.8C393.1 284.4 400 271 400 256s-6.9-28.4-17.7-37.3c-10.3-8.4-11.8-23.5-3.5-33.8s23.5-11.8 33.8-3.5zM301.1 34.8C312.6 40 320 51.4 320 64V448c0 12.6-7.4 24-18.9 29.2s-25 3.1-34.4-5.3L131.8 352H64c-35.3 0-64-28.7-64-64V224c0-35.3 28.7-64 64-64h67.8L266.7 40.1c9.4-8.4 22.9-10.4 34.4-5.3z',
+  },
+  gamepad: {
+    viewBox: '0 0 640 512',
+    aspect: 'aspect-[640/512]',
+    d: 'M192 64C86 64 0 150 0 256S86 448 192 448H448c106 0 192-86 192-192s-86-192-192-192H192zM496 168a40 40 0 1 1 0 80 40 40 0 1 1 0-80zM392 304a40 40 0 1 1 80 0 40 40 0 1 1 -80 0zM168 200c0-13.3 10.7-24 24-24s24 10.7 24 24v32h32c13.3 0 24 10.7 24 24s-10.7 24-24 24H216v32c0 13.3-10.7 24-24 24s-24-10.7-24-24V280H136c-13.3 0-24-10.7-24-24s10.7-24 24-24h32V200z',
+  },
+  xmark: {
+    viewBox: '0 0 384 512',
+    aspect: 'aspect-[384/512]',
+    d: 'M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z',
+  },
+  display: {
+    viewBox: '0 0 576 512',
+    aspect: 'aspect-[576/512]',
+    d: 'M64 0C28.7 0 0 28.7 0 64V352c0 35.3 28.7 64 64 64H240l-10.7 32H160c-17.7 0-32 14.3-32 32s14.3 32 32 32H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H346.7L336 416H512c35.3 0 64-28.7 64-64V64c0-35.3-28.7-64-64-64H64zM512 64V352H64V64H512z',
+  },
+  'mobile-screen': {
+    viewBox: '0 0 384 512',
+    aspect: 'aspect-[384/512]',
+    d: 'M16 64C16 28.7 44.7 0 80 0H304c35.3 0 64 28.7 64 64V448c0 35.3-28.7 64-64 64H80c-35.3 0-64-28.7-64-64V64zM144 448c0 8.8 7.2 16 16 16h64c8.8 0 16-7.2 16-16s-7.2-16-16-16H160c-8.8 0-16 7.2-16 16zM304 64H80V384H304V64z',
+  },
+  'compact-disc': {
+    viewBox: '0 0 512 512',
+    aspect: 'aspect-square',
+    d: 'M0 256a256 256 0 1 1 512 0A256 256 0 1 1 0 256zm256 32a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm-96-32a96 96 0 1 0 192 0 96 96 0 1 0 -192 0zM96 240c0-35 17.5-71.1 45.2-98.8S205 96 240 96c8.8 0 16-7.2 16-16s-7.2-16-16-16c-45.4 0-89.2 22.3-121.5 54.5S64 194.6 64 240c0 8.8 7.2 16 16 16s16-7.2 16-16z',
+  },
+  sliders: {
+    viewBox: '0 0 512 512',
+    aspect: 'aspect-square',
+    d: 'M0 416c0 17.7 14.3 32 32 32l54.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 448c17.7 0 32-14.3 32-32s-14.3-32-32-32l-246.7 0c-12.3-28.3-40.5-48-73.3-48s-61 19.7-73.3 48L32 384c-17.7 0-32 14.3-32 32zm128 0a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zM320 256a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zm32-80c-32.8 0-61 19.7-73.3 48L32 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l246.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48l54.7 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-54.7 0c-12.3-28.3-40.5-48-73.3-48zM192 128a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm73.3-64C253 35.7 224.8 16 192 16s-61 19.7-73.3 48L32 64C14.3 64 0 78.3 0 96s14.3 32 32 32l86.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 128c17.7 0 32-14.3 32-32s-14.3-32-32-32L265.3 64z',
+  },
+  compass: {
+    viewBox: '0 0 512 512',
+    aspect: 'aspect-square',
+    d: 'M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm50.7-186.9L162.4 380.6c-19.4 7.5-38.5-11.6-31-31l55.5-144.3c3.3-8.5 9.9-15.1 18.4-18.4l144.3-55.5c19.4-7.5 38.5 11.6 31 31L325.1 306.7c-3.2 8.5-9.9 15.1-18.4 18.4zM288 256a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z',
+  },
+  soundcloud: {
+    viewBox: '0 0 640 512',
+    aspect: 'aspect-[640/512]',
+    d: 'M111.4 256.3l5.8 65-5.8 68.3c-.3 2.5-2.2 4.4-4.4 4.4s-4.2-1.9-4.2-4.4l-5.6-68.3 5.6-65c0-2.2 1.9-4.2 4.2-4.2 2.2 0 4.1 2 4.4 4.2zm21.4-45.6c-2.8 0-4.7 2.2-5 5l-5 105.6 5 68.3c.3 2.8 2.2 5 5 5 2.5 0 4.7-2.2 4.7-5l5.8-68.3-5.8-105.6c0-2.8-2.2-5-4.7-5zm25.5-24.1c-3.1 0-5.3 2.2-5.6 5.3l-4.4 130 4.4 67.8c.3 3.1 2.5 5.3 5.6 5.3 2.8 0 5.3-2.2 5.3-5.3l5.3-67.8-5.3-130c0-3.1-2.5-5.3-5.3-5.3zM7.2 283.2c-1.4 0-2.2 1.1-2.5 2.5L0 321.3l4.7 35c.3 1.4 1.1 2.5 2.5 2.5s2.2-1.1 2.5-2.5l5.6-35-5.6-35.6c-.3-1.4-1.1-2.5-2.5-2.5zm23.6-21.9c-1.4 0-2.5 1.1-2.5 2.5l-6.4 57.5 6.4 56.1c0 1.7 1.1 2.8 2.5 2.8s2.5-1.1 2.8-2.5l7.2-56.4-7.2-57.5c-.3-1.4-1.4-2.5-2.8-2.5zm25.3-11.4c-1.7 0-3.1 1.4-3.3 3.3L47 321.3l5.8 65.8c.3 1.7 1.7 3.1 3.3 3.1 1.7 0 3.1-1.4 3.1-3.1l6.9-65.8-6.9-68.1c0-1.9-1.4-3.3-3.1-3.3zm25.3-2.2c-1.9 0-3.6 1.4-3.6 3.6l-5.8 70 5.8 67.8c0 2.2 1.7 3.6 3.6 3.6s3.6-1.4 3.9-3.6l6.4-67.8-6.4-70c-.3-2.2-2-3.6-3.9-3.6zm241.4-110.9c-1.1-.8-2.8-1.4-4.2-1.4-2.2 0-4.2.8-5.6 1.9-1.9 1.7-3.1 4.2-3.3 6.7v.8l-3.3 176.7 1.7 32.5 1.7 31.7c.3 4.7 4.2 8.6 8.9 8.6s8.6-3.9 8.6-8.6l3.9-64.2-3.9-177.5c-.4-3-2-5.8-4.5-7.2zm-26.7 15.3c-1.4-.8-2.8-1.4-4.4-1.4s-3.1.6-4.4 1.4c-2.2 1.4-3.6 3.9-3.6 6.7l-.3 1.7-2.8 160.8s0 .3 3.1 65.6v.3c0 1.7.6 3.3 1.7 4.7 1.7 1.9 3.9 3.1 6.4 3.1 2.2 0 4.2-1.1 5.6-2.5 1.7-1.4 2.5-3.3 2.5-5.6l.3-6.7 3.1-58.6-3.3-162.8c-.3-2.8-1.7-5.3-3.9-6.7zm-111.4 22.5c-3.1 0-5.8 2.8-5.8 6.1l-4.4 140.6 4.4 67.2c.3 3.3 2.8 5.8 5.8 5.8 3.3 0 5.8-2.5 6.1-5.8l5-67.2-5-140.6c-.2-3.3-2.7-6.1-6.1-6.1zm376.7 62.8c-10.8 0-21.1 2.2-30.6 6.1-6.4-70.8-65.8-126.4-138.3-126.4-17.8 0-35 3.3-50.3 9.4-6.1 2.2-7.8 4.4-7.8 9.2v249.7c0 5 3.9 8.6 8.6 9.2h218.3c43.3 0 78.6-35 78.6-78.3.1-43.6-35.2-78.9-78.5-78.9zm-296.7-60.3c-4.2 0-7.5 3.3-7.8 7.8l-3.3 136.7 3.3 65.6c.3 4.2 3.6 7.5 7.8 7.5 4.2 0 7.5-3.3 7.5-7.5l3.9-65.6-3.9-136.7c-.3-4.5-3.3-7.8-7.5-7.8zm-53.6-7.8c-3.3 0-6.4 3.1-6.4 6.7l-3.9 145.3 3.9 66.9c.3 3.6 3.1 6.4 6.4 6.4 3.6 0 6.4-2.8 6.7-6.4l4.4-66.9-4.4-145.3c-.3-3.6-3.1-6.7-6.7-6.7zm26.7 3.4c-3.9 0-6.9 3.1-6.9 6.9L227 321.3l3.9 66.4c.3 3.9 3.1 6.9 6.9 6.9s6.9-3.1 6.9-6.9l4.2-66.4-4.2-141.7c0-3.9-3-6.9-6.9-6.9z',
+  },
+  pause: {
+    viewBox: '0 0 320 512',
+    aspect: 'aspect-[320/512]',
+    d: 'M48 64C21.5 64 0 85.5 0 112V400c0 26.5 21.5 48 48 48H80c26.5 0 48-21.5 48-48V112c0-26.5-21.5-48-48-48H48zm192 0c-26.5 0-48 21.5-48 48V400c0 26.5 21.5 48 48 48h32c26.5 0 48-21.5 48-48V112c0-26.5-21.5-48-48-48H240z',
+  },
+  play: {
+    viewBox: '0 0 384 512',
+    aspect: 'aspect-[384/512]',
+    d: 'M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z',
+  },
+  music: {
+    viewBox: '0 0 512 512',
+    aspect: 'aspect-square',
+    d: 'M499.1 6.3c8.1 6 12.9 15.6 12.9 25.7v72V368c0 44.2-43 80-96 80s-96-35.8-96-80s43-80 96-80c11.2 0 22 1.6 32 4.6V147L192 223.8V432c0 44.2-43 80-96 80s-96-35.8-96-80s43-80 96-80c11.2 0 22 1.6 32 4.6V200 128c0-14.1 9.3-26.6 22.8-30.7l320-96c9.7-2.9 20.2-1.1 28.3 5z',
+  },
+};
+
+function FaIcon({
+  name,
+  className = '',
+  id,
+}: {
+  name: FaIconName;
+  className?: string;
+  id?: string;
+}) {
+  const icon = FA_ICONS[name];
+  return (
+    <svg
+      id={id}
+      viewBox={icon.viewBox}
+      aria-hidden="true"
+      className={`inline-block h-[1em] ${icon.aspect} fill-current shrink-0 ${className}`.trim()}
+    >
+      <path d={icon.d} />
+    </svg>
+  );
+}
+
 // --- CELESTIAL WEB AUDIO PROCEDURAL SYNTHESIS ---
 let globalAudioCtx: AudioContext | null = null;
 
@@ -928,35 +1039,84 @@ export default function App() {
     };
   }, []);
 
-  // Fetch live Telegram subscriber label every 15 seconds
+  // Fetch live Telegram subscriber label every 15s on backend-served hosts; use static snapshot once on GitHub Pages / static hosts
   useEffect(() => {
     let cancelled = false;
     let activeController: AbortController | null = null;
+    let intervalId: number | null = null;
+
+    const isGitHubPages =
+      typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io');
+
+    const applyTelegramPayload = (data: unknown) => {
+      if (
+        !cancelled &&
+        data &&
+        typeof data === 'object' &&
+        'subText' in data &&
+        typeof (data as { subText: unknown }).subText === 'string' &&
+        (data as { subText: string }).subText
+      ) {
+        const nextSubText = (data as { subText: string }).subText;
+        setTelegramData((prev) => (prev.subText === nextSubText ? prev : { subText: nextSubText }));
+      }
+    };
+
+    const fetchStaticTelegramSnapshot = (signal: AbortSignal) => {
+      fetch('./telegram-group.json', { signal })
+        .then((res) => {
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (!res.ok || !ct.includes('application/json')) {
+            throw new Error('Unavailable');
+          }
+          return res.json();
+        })
+        .then(applyTelegramPayload)
+        .catch(() => {});
+    };
+
+    const stopPolling = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
     const fetchTelegramStats = () => {
       activeController?.abort();
       const controller = new AbortController();
       activeController = controller;
+
+      if (isGitHubPages) {
+        fetchStaticTelegramSnapshot(controller.signal);
+        return;
+      }
+
       fetch('/api/telegram-group', { signal: controller.signal })
         .then((res) => {
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (res.status === 404 || res.status === 405 || !ct.includes('application/json')) {
+            stopPolling();
+            fetchStaticTelegramSnapshot(controller.signal);
+            return null;
+          }
           if (!res.ok) throw new Error('Network error');
           return res.json();
         })
         .then((data) => {
-          if (cancelled) return;
-          if (data && typeof data.subText === 'string' && data.subText) {
-            const nextSubText = data.subText;
-            setTelegramData((prev) => (prev.subText === nextSubText ? prev : { subText: nextSubText }));
-          }
+          if (data) applyTelegramPayload(data);
         })
         .catch(() => {});
     };
 
     fetchTelegramStats();
-    const intervalId = window.setInterval(fetchTelegramStats, 15000);
+    if (!isGitHubPages) {
+      intervalId = window.setInterval(fetchTelegramStats, 15000);
+    }
     return () => {
       cancelled = true;
       activeController?.abort();
-      window.clearInterval(intervalId);
+      stopPolling();
     };
   }, []);
 
@@ -17076,10 +17236,14 @@ export default function App() {
     } catch {}
   };
 
-  const getSfxVolumeIconClass = () => {
-    if (sfxVolume === 0) return 'fa-solid fa-volume-xmark text-[9px] sm:text-[11px] text-zinc-500';
-    if (sfxVolume < 0.5) return 'fa-solid fa-volume-low text-[9px] sm:text-[11px] text-white';
-    return 'fa-solid fa-volume-high text-[9px] sm:text-[11px] text-white';
+  const renderSfxVolumeIcon = () => {
+    if (sfxVolume === 0) {
+      return <FaIcon name="volume-xmark" className="text-[9px] sm:text-[11px] text-zinc-500" />;
+    }
+    if (sfxVolume < 0.5) {
+      return <FaIcon name="volume-low" className="text-[9px] sm:text-[11px] text-white" />;
+    }
+    return <FaIcon name="volume-high" className="text-[9px] sm:text-[11px] text-white" />;
   };
 
   // Dual Volume Track Drag Handler
@@ -17172,7 +17336,7 @@ export default function App() {
           aria-label="Open Interactive Vortex Controls Guide"
         >
           {/* Gaming Icon on left */}
-          <i className="fa-solid fa-gamepad text-cyan-400 group-hover:text-cyan-300 text-sm sm:text-lg transition-transform duration-300 group-hover:scale-110" />
+          <FaIcon name="gamepad" className="text-cyan-400 group-hover:text-cyan-300 text-sm sm:text-lg transition-transform duration-300 group-hover:scale-110" />
           {/* Blue Dot near Controller icon: pulses only on initial load/reload until Mechanics menu is opened once */}
           <span
             className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_#00f2fe] ${
@@ -17316,7 +17480,7 @@ export default function App() {
             <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4">
               <div className="flex items-center gap-2.5 sm:gap-3">
                 <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-black border border-white/15 flex items-center justify-center text-cyan-400">
-                  <i className="fa-solid fa-gamepad text-xs sm:text-base" />
+                  <FaIcon name="gamepad" className="text-xs sm:text-base" />
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-lg font-semibold tracking-wide text-white">Vortex Mechanics Guide</h3>
@@ -17327,7 +17491,7 @@ export default function App() {
                 className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
                 aria-label="Close mechanics guide"
               >
-                <i className="fa-solid fa-xmark text-sm sm:text-base" />
+                <FaIcon name="xmark" className="text-sm sm:text-base" />
               </button>
             </div>
 
@@ -17336,7 +17500,7 @@ export default function App() {
               {/* Desktop Section */}
               <div className="space-y-2 sm:space-y-2.5">
                 <div className="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-cyan-400 font-semibold flex items-center gap-1.5 sm:gap-2">
-                  <i className="fa-solid fa-display text-[10px] sm:text-xs" />
+                  <FaIcon name="display" className="text-[10px] sm:text-xs" />
                   <span>Desktop & Spatial Physics</span>
                 </div>
                 <div className="space-y-1.5 sm:space-y-2 text-zinc-300 text-[11px] sm:text-[13px] leading-relaxed pl-1">
@@ -17375,7 +17539,7 @@ export default function App() {
               <div className="space-y-2 sm:space-y-2.5 border-t border-white/10 pt-3 sm:pt-4">
                 <div className="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-cyan-400 font-semibold flex items-center justify-between">
                   <span className="flex items-center gap-1.5 sm:gap-2">
-                    <i className="fa-solid fa-mobile-screen text-[10px] sm:text-xs" />
+                    <FaIcon name="mobile-screen" className="text-[10px] sm:text-xs" />
                     <span>Mobile & Sensor Gestures</span>
                   </span>
                   {hasGyroHardware && (
@@ -17411,7 +17575,7 @@ export default function App() {
               {/* Vinyl Disc & Track Navigator Section */}
               <div className="space-y-2 sm:space-y-2.5 border-t border-white/10 pt-3 sm:pt-4">
                 <div className="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-cyan-400 font-semibold flex items-center gap-1.5 sm:gap-2">
-                  <i className="fa-solid fa-compact-disc text-[10px] sm:text-xs" />
+                  <FaIcon name="compact-disc" className="text-[10px] sm:text-xs" />
                   <span>Vinyl Disc &amp; Track Navigator</span>
                 </div>
                 <div className="bg-black/60 border border-white/10 rounded-xl p-2.5 sm:p-3.5 flex items-center gap-3 sm:gap-4 text-[11px] sm:text-[13px]">
@@ -17432,7 +17596,7 @@ export default function App() {
               {/* Dual Volume Slider Legend */}
               <div className="space-y-2 sm:space-y-2.5 border-t border-white/10 pt-3 sm:pt-4">
                 <div className="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-cyan-400 font-semibold flex items-center gap-1.5 sm:gap-2">
-                  <i className="fa-solid fa-sliders text-[10px] sm:text-xs" />
+                  <FaIcon name="sliders" className="text-[10px] sm:text-xs" />
                   <span>Dual Volume Controller</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:gap-3 text-[11px] sm:text-[13px] pt-1">
@@ -17460,7 +17624,7 @@ export default function App() {
                 onClick={requestGyroscopePermission}
                 className="w-full py-2.5 sm:py-3 px-3 rounded-xl bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/40 text-xs sm:text-sm font-mono text-cyan-400 hover:text-cyan-300 flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
               >
-                <i className="fa-solid fa-compass" />
+                <FaIcon name="compass" />
                 <span>Calibrate</span>
               </button>
             </div>
@@ -17731,7 +17895,7 @@ export default function App() {
               rel="noopener noreferrer"
               className="text-[9.5px] sm:text-[10px] font-mono text-cyan-400/90 hover:text-cyan-300 transition-colors flex items-center justify-center gap-1.5 group cursor-pointer px-3 text-center select-none"
             >
-              <i className="fa-brands fa-soundcloud text-cyan-400/80 text-[10.5px] sm:text-[11px] shrink-0 group-hover:scale-110 transition-transform" />
+              <FaIcon name="soundcloud" className="text-cyan-400/80 text-[10.5px] sm:text-[11px] group-hover:scale-110 transition-transform" />
               <span className="underline decoration-cyan-500/35 hover:decoration-cyan-400 break-all">
                 https://soundcloud.com/haris-adnan/metal-gear-rising-revengeance
               </span>
@@ -17810,9 +17974,10 @@ export default function App() {
             className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl glass-panel glass-panel-hover text-zinc-200 hover:text-white flex items-center justify-center transition-all active:scale-90 cursor-pointer shrink-0"
             aria-label="Play or Pause audio"
           >
-            <i
+            <FaIcon
               id="play-icon"
-              className={isPlaying ? 'fa-solid fa-pause text-[11px] sm:text-sm' : 'fa-solid fa-play text-[11px] sm:text-sm translate-x-[1px]'}
+              name={isPlaying ? 'pause' : 'play'}
+              className={isPlaying ? 'text-[11px] sm:text-sm' : 'text-[11px] sm:text-sm translate-x-[1px]'}
             />
           </button>
 
@@ -17828,7 +17993,7 @@ export default function App() {
               className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-black border border-white/80 flex items-center justify-center shrink-0 shadow-sm"
               title={`Interactive SFX Volume: ${Math.round(sfxVolume * 100)}%`}
             >
-              <i className={getSfxVolumeIconClass()} />
+              {renderSfxVolumeIcon()}
             </div>
 
             {/* Single Track with 2 Independent Draggable Dots */}
@@ -17876,7 +18041,7 @@ export default function App() {
 
             {/* White Music Icon on Right */}
             <span title={`Music Volume: ${Math.round(musicVolume * 100)}%`} className="shrink-0 flex items-center">
-              <i className="fa-solid fa-music text-white text-[11px] sm:text-sm" />
+              <FaIcon name="music" className="text-white text-[11px] sm:text-sm" />
             </span>
           </div>
         </div>
