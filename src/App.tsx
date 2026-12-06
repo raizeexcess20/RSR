@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useOnlineStatus, usePWAInstall } from './hooks/usePWA';
 
 // Local same-origin primary audio + high-reliability remote MP3 mirrors:
 const LOCAL_AUDIO_SRC = './audio/bg-music.mp3';
@@ -13,6 +14,10 @@ const AUDIO_SOURCES = [LOCAL_AUDIO_SRC, REMOTE_AUDIO_SRC, LEGACY_AUDIO_SRC];
 
 const LOCAL_DISCORD_ICON = './assets/discord-icon.png';
 const DISCORD_INVITE_API = 'https://discord.com/api/v9/invites/JvsWrsCDyK?with_counts=true';
+const DISCORD_CACHE_KEY = 'rsr_discord_stats_v1';
+const TELEGRAM_CACHE_KEY = 'rsr_telegram_stats_v1';
+const SOUNDCLOUD_TRACK_AUTHOR = 'Haris Adnan';
+const SOUNDCLOUD_TRACK_TITLE = 'Metal Gear Rising- Revengeance OST - It Has To Be This Way (Senator Battle)';
 
 interface DiscordCommunityData {
   name: string;
@@ -34,7 +39,8 @@ type FaIconName =
   | 'soundcloud'
   | 'pause'
   | 'play'
-  | 'music';
+  | 'music'
+  | 'download';
 
 const FA_ICONS: Record<FaIconName, { viewBox: string; aspect: string; d: string }> = {
   'volume-xmark': {
@@ -106,6 +112,11 @@ const FA_ICONS: Record<FaIconName, { viewBox: string; aspect: string; d: string 
     viewBox: '0 0 512 512',
     aspect: 'aspect-square',
     d: 'M499.1 6.3c8.1 6 12.9 15.6 12.9 25.7v72V368c0 44.2-43 80-96 80s-96-35.8-96-80s43-80 96-80c11.2 0 22 1.6 32 4.6V147L192 223.8V432c0 44.2-43 80-96 80s-96-35.8-96-80s43-80 96-80c11.2 0 22 1.6 32 4.6V200 128c0-14.1 9.3-26.6 22.8-30.7l320-96c9.7-2.9 20.2-1.1 28.3 5z',
+  },
+  download: {
+    viewBox: '0 0 512 512',
+    aspect: 'aspect-square',
+    d: 'M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32V274.7l-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7V32zM64 352c-35.3 0-64 28.7-64 64v32c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V416c0-35.3-28.7-64-64-64H346.5l-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352H64zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z',
   },
 };
 
@@ -899,6 +910,11 @@ export default function App() {
   const [hasOpenedGuide, setHasOpenedGuide] = useState(false);
   const [hasGyroHardware, setHasGyroHardware] = useState(false);
 
+  // Unobtrusive PWA installability + network state
+  const { isInstallable, isInstalled, isIOS, install: installPWA } = usePWAInstall();
+  const isOnline = useOnlineStatus();
+  const [showIOSInstallGuide, setShowIOSInstallGuide] = useState(false);
+
   // Disc menu dropdown (Track Navigator) & separated bottom SoundCloud audio source state
   const [isDiscMenuOpen, setIsDiscMenuOpen] = useState(false);
   const [isSoundCloudOpen, setIsSoundCloudOpen] = useState(false);
@@ -906,6 +922,14 @@ export default function App() {
   useEffect(() => {
     isSoundCloudOpenRef.current = isSoundCloudOpen;
   }, [isSoundCloudOpen]);
+  const [soundCloudState, setSoundCloudState] = useState<'loading' | 'ready' | 'fallback'>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'fallback' : 'loading'
+  );
+  const [soundCloudRetryKey, setSoundCloudRetryKey] = useState(0);
+  const soundCloudIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const soundCloudVerifyTimerRef = useRef<number | null>(null);
+  const prevOnlineForSoundCloudRef = useRef(isOnline);
+
   const [musicBarBottom, setMusicBarBottom] = useState(24);
   const [showBottomCue, setShowBottomCue] = useState(false);
   const bounceLineRef = useRef<HTMLDivElement | null>(null);
@@ -937,15 +961,39 @@ export default function App() {
   const timeTrackRef = useRef<HTMLDivElement | null>(null);
   const isDraggingTimeRef = useRef(false);
 
-  // Live community statistics with resilient local-first defaults
-  const [discordData, setDiscordData] = useState<DiscordCommunityData>({
-    name: 'Agartha',
-    avatarUrl: LOCAL_DISCORD_ICON,
-    onlineCount: 54,
+  // Live community statistics with resilient local-first & cached defaults
+  const [discordData, setDiscordData] = useState<DiscordCommunityData>(() => {
+    try {
+      const raw = window.localStorage.getItem(DISCORD_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { name?: unknown; onlineCount?: unknown };
+        if (typeof parsed.name === 'string' && typeof parsed.onlineCount === 'number') {
+          return {
+            name: parsed.name || 'Agartha',
+            avatarUrl: LOCAL_DISCORD_ICON,
+            onlineCount: parsed.onlineCount,
+          };
+        }
+      }
+    } catch {}
+    return {
+      name: 'Agartha',
+      avatarUrl: LOCAL_DISCORD_ICON,
+      onlineCount: 54,
+    };
   });
 
-  const [telegramData, setTelegramData] = useState<{ subText: string }>({
-    subText: '1 sub',
+  const [telegramData, setTelegramData] = useState<{ subText: string }>(() => {
+    try {
+      const raw = window.localStorage.getItem(TELEGRAM_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { subText?: unknown };
+        if (typeof parsed.subText === 'string' && parsed.subText) {
+          return { subText: parsed.subText };
+        }
+      }
+    } catch {}
+    return { subText: '1 sub' };
   });
 
   const userExplicitlyPausedRef = useRef(false);
@@ -953,16 +1001,85 @@ export default function App() {
   const verifiedRemoteAvatarRef = useRef<string | null>(null);
   const failedRemoteAvatarSetRef = useRef<Set<string>>(new Set());
 
-  // Fetch real-time Discord stats every 15 seconds
+  // SoundCloud embed health monitor + 1:1 fallback transition
+  useEffect(() => {
+    const cameBackOnline = !prevOnlineForSoundCloudRef.current && isOnline;
+    prevOnlineForSoundCloudRef.current = isOnline;
+
+    if (soundCloudVerifyTimerRef.current !== null) {
+      window.clearTimeout(soundCloudVerifyTimerRef.current);
+      soundCloudVerifyTimerRef.current = null;
+    }
+
+    if (!isSoundCloudOpen) {
+      setSoundCloudState(isOnline ? 'loading' : 'fallback');
+      return;
+    }
+
+    if (!isOnline) {
+      setSoundCloudState('fallback');
+      return;
+    }
+
+    if (cameBackOnline && soundCloudState === 'fallback') {
+      setSoundCloudState('loading');
+      setSoundCloudRetryKey((k) => k + 1);
+    }
+  }, [isSoundCloudOpen, isOnline, soundCloudState]);
+
+  useEffect(() => {
+    if (!isSoundCloudOpen || !isOnline || soundCloudState === 'fallback') return;
+
+    const handleWidgetMessage = (event: MessageEvent) => {
+      if (event.origin !== 'https://w.soundcloud.com') return;
+      try {
+        const payload =
+          typeof event.data === 'string' ? JSON.parse(event.data) : (event.data as { method?: unknown } | null);
+        if (!payload || typeof payload !== 'object') return;
+        if (payload.method === 'error') {
+          setSoundCloudState('fallback');
+        } else if (typeof payload.method === 'string') {
+          if (soundCloudVerifyTimerRef.current !== null) {
+            window.clearTimeout(soundCloudVerifyTimerRef.current);
+            soundCloudVerifyTimerRef.current = null;
+          }
+          setSoundCloudState('ready');
+        }
+      } catch {}
+    };
+
+    window.addEventListener('message', handleWidgetMessage);
+
+    let loadFallbackTimer: number | null = null;
+    if (soundCloudState === 'loading') {
+      loadFallbackTimer = window.setTimeout(() => {
+        setSoundCloudState((prev) => (prev === 'loading' ? 'fallback' : prev));
+      }, 6000);
+    }
+
+    return () => {
+      window.removeEventListener('message', handleWidgetMessage);
+      if (loadFallbackTimer !== null) {
+        window.clearTimeout(loadFallbackTimer);
+      }
+      if (soundCloudVerifyTimerRef.current !== null) {
+        window.clearTimeout(soundCloudVerifyTimerRef.current);
+        soundCloudVerifyTimerRef.current = null;
+      }
+    };
+  }, [isSoundCloudOpen, isOnline, soundCloudState, soundCloudRetryKey]);
+
+  // Fetch real-time Discord stats every 15s (plus immediate refresh on reconnect / tab return)
   useEffect(() => {
     let cancelled = false;
     let activeController: AbortController | null = null;
     let preloadImg: HTMLImageElement | null = null;
     const fetchDiscordStats = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       activeController?.abort();
       const controller = new AbortController();
       activeController = controller;
-      fetch(DISCORD_INVITE_API, { signal: controller.signal })
+      fetch(DISCORD_INVITE_API, { signal: controller.signal, cache: 'no-store' })
         .then((res) => {
           if (!res.ok) throw new Error('Network error');
           return res.json();
@@ -976,11 +1093,18 @@ export default function App() {
               ? `https://cdn.discordapp.com/icons/${guildId}/${iconHash}.png?size=256`
               : null;
             const nextName = data.guild.name || 'Agartha';
-            const nextOnline = data.approximate_presence_count ?? 54;
+            const nextOnline = data.approximate_presence_count ?? data.profile?.online_count ?? 54;
             const preferredAvatar =
               remoteAvatar && verifiedRemoteAvatarRef.current === remoteAvatar
                 ? remoteAvatar
                 : LOCAL_DISCORD_ICON;
+
+            try {
+              window.localStorage.setItem(
+                DISCORD_CACHE_KEY,
+                JSON.stringify({ name: nextName, onlineCount: nextOnline })
+              );
+            } catch {}
 
             setDiscordData((prev) =>
               prev.name === nextName && prev.avatarUrl === preferredAvatar && prev.onlineCount === nextOnline
@@ -1026,8 +1150,21 @@ export default function App() {
         .catch(() => {});
     };
 
+    const handleVisibilityOrOnline = () => {
+      if (document.visibilityState === 'visible') {
+        fetchDiscordStats();
+      }
+    };
+
     fetchDiscordStats();
-    const intervalId = window.setInterval(fetchDiscordStats, 15000);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchDiscordStats();
+      }
+    }, 15000);
+    window.addEventListener('online', fetchDiscordStats);
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+
     return () => {
       cancelled = true;
       activeController?.abort();
@@ -1036,16 +1173,18 @@ export default function App() {
         preloadImg.onerror = null;
       }
       window.clearInterval(intervalId);
+      window.removeEventListener('online', fetchDiscordStats);
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
     };
   }, []);
 
-  // Fetch live Telegram subscriber label every 15s on backend-served hosts; use static snapshot once on GitHub Pages / static hosts
+  // Fetch live Telegram subscriber label every 15s on backend-served hosts; use static snapshot on GitHub Pages / static hosts
   useEffect(() => {
     let cancelled = false;
     let activeController: AbortController | null = null;
     let intervalId: number | null = null;
 
-    const isGitHubPages =
+    let isStaticHost =
       typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io');
 
     const applyTelegramPayload = (data: unknown) => {
@@ -1058,12 +1197,15 @@ export default function App() {
         (data as { subText: string }).subText
       ) {
         const nextSubText = (data as { subText: string }).subText;
+        try {
+          window.localStorage.setItem(TELEGRAM_CACHE_KEY, JSON.stringify({ subText: nextSubText }));
+        } catch {}
         setTelegramData((prev) => (prev.subText === nextSubText ? prev : { subText: nextSubText }));
       }
     };
 
     const fetchStaticTelegramSnapshot = (signal: AbortSignal) => {
-      fetch('./telegram-group.json', { signal })
+      fetch(`./telegram-group.json?t=${Date.now()}`, { signal, cache: 'no-store' })
         .then((res) => {
           const ct = (res.headers.get('content-type') || '').toLowerCase();
           if (!res.ok || !ct.includes('application/json')) {
@@ -1083,19 +1225,21 @@ export default function App() {
     };
 
     const fetchTelegramStats = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       activeController?.abort();
       const controller = new AbortController();
       activeController = controller;
 
-      if (isGitHubPages) {
+      if (isStaticHost) {
         fetchStaticTelegramSnapshot(controller.signal);
         return;
       }
 
-      fetch('/api/telegram-group', { signal: controller.signal })
+      fetch('/api/telegram-group', { signal: controller.signal, cache: 'no-store' })
         .then((res) => {
           const ct = (res.headers.get('content-type') || '').toLowerCase();
           if (res.status === 404 || res.status === 405 || !ct.includes('application/json')) {
+            isStaticHost = true;
             stopPolling();
             fetchStaticTelegramSnapshot(controller.signal);
             return null;
@@ -1109,14 +1253,29 @@ export default function App() {
         .catch(() => {});
     };
 
+    const handleVisibilityOrOnline = () => {
+      if (document.visibilityState === 'visible') {
+        fetchTelegramStats();
+      }
+    };
+
     fetchTelegramStats();
-    if (!isGitHubPages) {
-      intervalId = window.setInterval(fetchTelegramStats, 15000);
+    if (!isStaticHost) {
+      intervalId = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          fetchTelegramStats();
+        }
+      }, 15000);
     }
+    window.addEventListener('online', fetchTelegramStats);
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+
     return () => {
       cancelled = true;
       activeController?.abort();
       stopPolling();
+      window.removeEventListener('online', fetchTelegramStats);
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
     };
   }, []);
 
@@ -17345,6 +17504,25 @@ export default function App() {
             title={hasOpenedGuide ? 'Mechanics Guide' : 'Interactive Mechanics Guide'}
           />
         </button>
+
+        {!isInstalled && (isInstallable || isIOS) && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isInstallable) {
+                installPWA();
+              } else {
+                setShowIOSInstallGuide(true);
+              }
+            }}
+            className="glass-panel glass-panel-hover group w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center text-zinc-300 hover:text-cyan-300 transition-all duration-300 active:scale-95 shadow-lg border border-white/10 hover:border-cyan-400/40 cursor-pointer"
+            title={isIOS ? 'Add RSR to Home Screen' : 'Install RSR App'}
+            aria-label={isIOS ? 'Add RSR to Home Screen' : 'Install RSR App'}
+          >
+            <FaIcon name="download" className="text-xs sm:text-base transition-transform duration-300 group-hover:translate-y-[1px]" />
+          </button>
+        )}
       </div>
 
       {/* FIXED TOP-CENTER MAJESTIC SLIM TIME CONTROL */}
@@ -17618,15 +17796,33 @@ export default function App() {
               </div>
             </div>
 
-            {/* Mobile sensor permission trigger button (essential for iOS Safari) */}
-            <div className="pt-2">
+            {/* Mobile sensor permission trigger button (essential for iOS Safari) + unobtrusive App Install */}
+            <div className="pt-2 flex items-center gap-2">
               <button
                 onClick={requestGyroscopePermission}
-                className="w-full py-2.5 sm:py-3 px-3 rounded-xl bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/40 text-xs sm:text-sm font-mono text-cyan-400 hover:text-cyan-300 flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
+                className="flex-1 py-2.5 sm:py-3 px-3 rounded-xl bg-black hover:bg-zinc-900 border border-white/20 hover:border-white/40 text-xs sm:text-sm font-mono text-cyan-400 hover:text-cyan-300 flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
               >
                 <FaIcon name="compass" />
                 <span>Calibrate</span>
               </button>
+              {!isInstalled && (isInstallable || isIOS) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isInstallable) {
+                      installPWA();
+                    } else {
+                      setIsGuideOpen(false);
+                      setShowIOSInstallGuide(true);
+                    }
+                  }}
+                  className="py-2.5 sm:py-3 px-3.5 rounded-xl bg-black hover:bg-zinc-900 border border-white/20 hover:border-cyan-400/50 text-xs sm:text-sm font-mono text-zinc-200 hover:text-cyan-300 flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer shrink-0"
+                  title={isIOS ? 'Add RSR to Home Screen' : 'Install RSR App'}
+                >
+                  <FaIcon name="download" className="text-[11px] sm:text-xs" />
+                  <span>Install App</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -17723,7 +17919,7 @@ export default function App() {
             className={`w-[190px] md:w-[200px] bg-[#08080a]/90 hover:bg-[#101015] border border-white/10 hover:border-white/25 rounded-2xl p-3.5 transition-all duration-300 flex flex-col items-center text-center shadow-2xl group cursor-pointer active:scale-95 ${
               isAcrylicPaused ? 'pointer-events-auto' : ''
             }`}
-            title="Join Agartha on Discord"
+            title={`Join ${discordData.name} on Discord`}
           >
             {/* Server Avatar in circular form with a thick black lining */}
             <div className="relative mb-2">
@@ -17858,25 +18054,104 @@ export default function App() {
 
         {isSoundCloudOpen && (
           <div className="w-full flex flex-col items-center gap-1.5 animate-drop-in">
-            {/* Official SoundCloud Embed: Exact 100% Wide x 80px Tall, dark-themed & unclipped */}
+            {/* Official SoundCloud Embed with 1:1 Fallback Container: Exact 100% Wide x 80px Tall */}
             <div className="relative w-full h-[80px] overflow-hidden bg-gradient-to-b from-cyan-950/15 via-black/45 to-black/80">
-              <iframe
-                width="100%"
-                height="80"
-                scrolling="no"
-                frameBorder="no"
-                allow="autoplay"
-                title="RSR Audio Source — SoundCloud"
-                src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/147393687&color=%23ffffff&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&show_artwork=false&buying=false&download=false&sharing=false&show_playcount=false&visual=false"
-                style={{ filter: 'invert(1) hue-rotate(180deg) contrast(1.45) brightness(1.22)' }}
-                className="w-full h-[80px] block opacity-95 mix-blend-screen"
-              />
+              {isOnline && soundCloudState !== 'fallback' && (
+                <iframe
+                  key={soundCloudRetryKey}
+                  ref={soundCloudIframeRef}
+                  width="100%"
+                  height="80"
+                  scrolling="no"
+                  frameBorder="no"
+                  allow="autoplay"
+                  title="RSR Audio Source — SoundCloud"
+                  src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/147393687&color=%23ffffff&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&show_artwork=false&buying=false&download=false&sharing=false&show_playcount=false&visual=false"
+                  style={{ filter: 'invert(1) hue-rotate(180deg) contrast(1.45) brightness(1.22)' }}
+                  onLoad={() => {
+                    try {
+                      soundCloudIframeRef.current?.contentWindow?.postMessage(
+                        JSON.stringify({ method: 'addEventListener', value: 'ready' }),
+                        'https://w.soundcloud.com'
+                      );
+                      soundCloudIframeRef.current?.contentWindow?.postMessage(
+                        JSON.stringify({ method: 'addEventListener', value: 'error' }),
+                        'https://w.soundcloud.com'
+                      );
+                      soundCloudIframeRef.current?.contentWindow?.postMessage(
+                        JSON.stringify({ method: 'getCurrentSound' }),
+                        'https://w.soundcloud.com'
+                      );
+                    } catch {}
+                    if (soundCloudVerifyTimerRef.current !== null) {
+                      window.clearTimeout(soundCloudVerifyTimerRef.current);
+                    }
+                    soundCloudVerifyTimerRef.current = window.setTimeout(() => {
+                      setSoundCloudState((prev) => (prev === 'loading' ? 'fallback' : prev));
+                    }, 2600);
+                  }}
+                  onError={() => setSoundCloudState('fallback')}
+                  className={`w-full h-[80px] block mix-blend-screen transition-opacity duration-200 ${
+                    soundCloudState === 'ready' ? 'opacity-95' : 'opacity-0 pointer-events-none'
+                  }`}
+                />
+              )}
+
+              {/* 1:1 SoundCloud Embed Fallback (Matches masked layout pixel-for-pixel if loading, offline, or blocked) */}
+              {soundCloudState !== 'ready' && (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => toggleAudio()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      toggleAudio();
+                    }
+                  }}
+                  title={isPlaying ? 'Pause local audio mirror' : 'Play local audio mirror'}
+                  className="absolute inset-0 cursor-pointer group/scfallback"
+                >
+                  <div className="absolute top-[11px] left-[56px] right-[84px] flex flex-col gap-0.5 text-left">
+                    <span className="text-[11px] font-sans text-zinc-400 leading-tight truncate">
+                      {SOUNDCLOUD_TRACK_AUTHOR}
+                    </span>
+                    <span className="text-[13px] sm:text-[14px] font-sans font-normal text-zinc-100 group-hover/scfallback:text-cyan-200 transition-colors leading-snug truncate">
+                      {SOUNDCLOUD_TRACK_TITLE}
+                    </span>
+                  </div>
+
+                  {/* Top-right SoundCloud cloud logo matching the masked live embed */}
+                  <div className="absolute top-[10px] right-[14px] flex items-center gap-2">
+                    {soundCloudState === 'fallback' && isOnline && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSoundCloudState('loading');
+                          setSoundCloudRetryKey((k) => k + 1);
+                        }}
+                        className="text-[9px] font-mono text-cyan-400/75 hover:text-cyan-300 underline decoration-cyan-400/40 cursor-pointer transition-colors"
+                        title="Retry loading SoundCloud embed"
+                      >
+                        Retry
+                      </button>
+                    )}
+                    <FaIcon
+                      name="soundcloud"
+                      className="text-zinc-300/85 text-[15px]"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Left mask: hides ONLY SoundCloud's circular play button while keeping track title starting cleanly */}
               <div className="pointer-events-none absolute top-0 left-0 w-[56px] h-[54px] bg-gradient-to-r from-black via-black via-75% to-transparent" />
 
               {/* Top-right wordmark mask: hides ONLY the "SOUNDCLOUD" text while keeping the SoundCloud cloud logo visible beside it */}
-              <div className="pointer-events-none absolute top-0 right-0 w-[90px] h-[26px] bg-gradient-to-l from-black via-black via-94% to-transparent" />
+              {soundCloudState === 'ready' && (
+                <div className="pointer-events-none absolute top-0 right-0 w-[90px] h-[26px] bg-gradient-to-l from-black via-black via-94% to-transparent" />
+              )}
 
               {/* Subtle lower-right anti-clip fade below the top-right SoundCloud logo */}
               <div className="pointer-events-none absolute bottom-0 right-0 w-4 h-[46px] bg-gradient-to-l from-black to-transparent" />
@@ -18156,6 +18431,63 @@ export default function App() {
         }}
         onError={tryFallbackAudio}
       />
+
+      {/* iOS Safari Add to Home Screen Modal (only opens on explicit user tap) */}
+      {showIOSInstallGuide && (
+        <div
+          data-ui-control="true"
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md guide-backdrop animate-fade-in"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.target === e.currentTarget) {
+              setShowIOSInstallGuide(false);
+            }
+          }}
+        >
+          <div
+            data-ui-control="true"
+            className="w-full max-w-xs sm:max-w-sm bg-[#09090b]/95 border border-white/15 rounded-2xl p-5 shadow-2xl flex flex-col gap-4 text-left text-zinc-200 hud-scale-guide-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <div className="flex items-center gap-2 text-cyan-400">
+                <FaIcon name="mobile-screen" className="text-sm" />
+                <h3 className="text-sm font-semibold text-white tracking-wide">Install RSR App</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIOSInstallGuide(false)}
+                className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                aria-label="Close install instructions"
+              >
+                <FaIcon name="xmark" className="text-sm" />
+              </button>
+            </div>
+            <p className="text-xs text-zinc-300 leading-relaxed space-y-1.5">
+              <span className="block">1. Tap the <strong className="text-white">Share</strong> icon in Safari&apos;s toolbar.</span>
+              <span className="block">2. Scroll down and tap <strong className="text-white">Add to Home Screen</strong>.</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowIOSInstallGuide(false)}
+              className="w-full py-2 rounded-xl bg-black hover:bg-zinc-900 border border-white/20 hover:border-cyan-400/50 text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Offline Connectivity Indicator (only visible while offline) */}
+      {!isOnline && (
+        <div
+          data-ui-control="true"
+          className="fixed bottom-3 left-3 sm:bottom-4 sm:left-4 z-50 glass-panel border border-cyan-400/35 px-2.5 py-1 rounded-xl text-[10px] font-mono text-zinc-300 flex items-center gap-1.5 shadow-lg pointer-events-none select-none"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+          <span>Offline Mode</span>
+        </div>
+      )}
     </div>
   );
 }

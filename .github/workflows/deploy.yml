@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: ["main", "master"]
+  schedule:
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +28,8 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         run: npm install --legacy-peer-deps
+      - name: Typecheck
+        run: npm run lint
       - name: Build
         run: npm run build
       - name: Snapshot Telegram group stats for static Pages
